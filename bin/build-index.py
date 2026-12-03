@@ -13,6 +13,7 @@ import os
 import os.path
 import re
 import subprocess
+import tomllib
 from collections import defaultdict
 from datetime import datetime, timezone
 
@@ -138,15 +139,12 @@ def escape_html(text):
             .replace('"', "&quot;"))
 
 
+with open(os.path.join(os.path.dirname(__file__), "specs-config.toml"), "rb") as _cfg_file:
+    _SHARED_SPECS_CONFIG = tomllib.load(_cfg_file)
+
 CURRENT_WORK_EXCEPTIONS = {
-    "compositing": 2,
-    "css-conditional": 5,
-    "css-easing": 2,
-    "css-grid": 2,
-    "css-snapshot": None,  # always choose the last spec
-    "css-values": 4,
-    "css-writing-modes": 4,
-    "web-animations": 2
+    k: (None if v == "last" else v)
+    for k, v in _SHARED_SPECS_CONFIG["current_work_exceptions"].items()
 }
 
 # ------------------------------------------------------------------------------
@@ -179,6 +177,19 @@ for entry in os.scandir("."):
         issues_files = sorted(f for f in glob.glob(os.path.join(entry.path, "issues-*.html"))
                                   if not f.endswith(".bsi.html"))
         metadata["issues"] = [os.path.basename(f) for f in issues_files]
+        # Detect explainer markdown files: files named explainer*.md, or
+        # any .md files inside an explainer(s)/ directory (case-insensitive).
+        explainer_paths = sorted(
+            os.path.relpath(os.path.join(root, f), entry.path).replace(os.sep, '/')
+            for root, _, files in os.walk(entry.path)
+            for f in files
+            if f.lower().endswith(".md") and (
+                f.lower().startswith("explainer")
+                or os.path.basename(root).lower() in ("explainer", "explainers")
+            )
+        )
+        # Link to the HTML versions (built by build-markdown.py)
+        metadata["explainers"] = [os.path.splitext(p)[0] + ".html" for p in explainer_paths]
         specgroups[metadata["shortname"]].append(metadata)
 
 # Reorder the specs with common shortname based on their level (or year, for
@@ -215,38 +226,12 @@ for shortname, specgroup in specgroups.items():
 with open('./timestamps.json', 'w') as f:
     json.dump(timestamps, f, indent = 2, sort_keys=True)
 
-# Legacy path redirects
+# Legacy path redirects (shared via bin/specs-config.toml)
 # These handle old URLs that were previously served by Apache RewriteRule redirects.
 # For local targets, we use symlinks. For cross-origin targets (css-houdini.org),
 # we create HTML files with meta refresh.
 
-LEGACY_REDIRECTS = {
-    # Old name -> new name (local redirects via symlink)
-    "css-anchor-1": "css-anchor-position-1",
-    "css3-grid-align": "css-grid-1",
-    "css3-text-layout": "css-writing-modes-3",
-    "css3-2d-transforms": "css-transforms",
-    "css3-3d-transforms": "css-transforms",
-    "mediaqueries3": "mediaqueries-3",
-    "mediaqueries4": "mediaqueries-4",
-    "css-namespaces-1": "css-namespaces",
-    "css-snappoints-1": "css-scroll-snap-1",
-    "css-snappoints": "css-scroll-snap",
-    "css-snap-size-1": "css-rhythm-1",
-    "css-snap-size": "css-rhythm",
-    "css-step-sizing": "css-rhythm",
-    "css-containment": "css-contain",
-    "css-logical-props": "css-logical",
-    "css-device-adapt-1": "css-viewport-1",
-    "css-device-adapt": "css-viewport",
-    "css-overscroll-behavior-1": "css-overscroll-1",
-    "css-overscroll-behavior": "css-overscroll",
-    "css-shared-element-transitions-1": "css-view-transitions-1",
-    "css-shared-element-transitions": "css-view-transitions",
-    "css-timing-1": "css-easing-1",
-    "css-timing": "css-easing",
-    "css-scoping-2": "css-cascade-6",
-}
+LEGACY_REDIRECTS = dict(_SHARED_SPECS_CONFIG["legacy_redirects"])
 
 # Cross-origin redirects need HTML meta refresh files
 CROSS_ORIGIN_REDIRECTS = {
@@ -315,6 +300,8 @@ for shortname, specgroup in specgroups.items():
             label = fname.replace("issues-", "").replace(".html", "")
             doc_links.append((f"./{dir_name}/{fname}", label))
 
+        explainer_urls = [f"./{dir_name}/{p}" for p in spec.get("explainers", [])]
+
         all_specs.append({
             "shortname": shortname,
             "dir": dir_name,
@@ -324,6 +311,7 @@ for shortname, specgroup in specgroups.items():
             "level": spec["level"],
             "group_size": group_size,
             "doc_links": doc_links,
+            "explainer_links": explainer_urls,
         })
 
 # Sort by timestamp descending (most recent first) for default view
@@ -351,6 +339,19 @@ for spec in all_specs:
     ]
     for url, label in spec["doc_links"]:
         links.append(f'<a href="{url}">DoC: {escape_html(label)}</a>')
+    if len(spec["explainer_links"]) == 1:
+        links.append(f'<a href="{spec["explainer_links"][0]}">Explainer</a>')
+    else:
+        for url in spec["explainer_links"]:
+            html_path = url.lstrip("./")
+            title = title_from_html(html_path) if os.path.exists(html_path) else None
+            if title and title.lower().startswith("explainer"):
+                label = escape_html(title)
+            elif title:
+                label = f'Explainer: {escape_html(title)}'
+            else:
+                label = "Explainer"
+            links.append(f'<a href="{url}">{label}</a>')
     links_html = ' <span class="sep">\u00b7</span> '.join(links)
 
     spec_items.append(
@@ -389,6 +390,14 @@ HTML_START = """\
     h1 { font-size: 1.5em; font-weight: 600; margin: 0 0 0.75em; }
     a { color: #0366d6; text-decoration: none; }
     a:hover { text-decoration: underline; }
+
+    .combined-banner {
+      display: flex; align-items: center; gap: 0.5em; flex-wrap: wrap;
+      margin-bottom: 0.75em; padding: 0.55em 0.85em;
+      background: #f6f8fa; border: 1px solid #d1d5db; border-radius: 6px;
+      font-size: 0.9em;
+    }
+    .combined-banner strong { font-weight: 600; }
 
     .search-bar {
       position: sticky; top: 0; background: #fff;
@@ -510,6 +519,7 @@ HTML_START = """\
     /* ---- Dark mode ---- */
     @media (prefers-color-scheme: dark) {
       body { background: #0d1117; color: #e6edf3; }
+      .combined-banner { background: #161b22; border-color: #30363d; }
       .search-bar { background: #0d1117; }
       .search-bar input {
         background: #161b22; border-color: #30363d; color: #e6edf3;
@@ -550,6 +560,14 @@ HTML_START = """\
 </head>
 <body>
   <h1>CSS Working Group Editor Drafts</h1>
+  <div class="combined-banner">
+    <strong>All-CSS Combined Specification:</strong>
+    <a href="./all-css/">HTML</a>
+    <span class="sep">·</span>
+    <a href="./all-css/properties.html">Property Index</a>
+    <span class="sep">·</span>
+    <a href="./all-css/index.md">Markdown (for agents)</a>
+  </div>
   <div class="search-bar">
     <input type="text" id="search" placeholder="Filter specifications\u2026" autofocus>
   </div>

@@ -89,7 +89,6 @@ Abstract: This specification defines a model for synchronization and
 Ignored Vars: auto-rewind, current direction, index, initial progress,
     timeline, new timeline, t, going forwards, did trigger
 WPT Path Prefix: web-animations
-WPT Display: open
 </pre>
 <pre class="anchors">
 urlPrefix: https://drafts.csswg.org/web-animations-1/; type: dfn; spec: web-animations-1
@@ -112,6 +111,8 @@ urlPrefix: https://drafts.csswg.org/web-animations-1/; type: dfn; spec: web-anim
     text: end delay
     text: end time
     text: fill mode
+    text: none; for: fill mode; url: fill-mode-none
+    text: both; for: fill mode; url: fill-mode-both
     text: in effect
     text: iteration count
     text: iteration duration
@@ -140,6 +141,9 @@ urlPrefix: https://drafts.csswg.org/web-animations-1/; type: dfn; spec: web-anim
     text: unresolved
     text: update an animation's finished state
     text: default document timeline
+urlPrefix: https://drafts.csswg.org/web-animations-1/; type: dict-member; spec: web-animations-1
+    text: fill; for: EffectTiming; url: dom-effecttiming-fill
+    text: fill; for: OptionalEffectTiming; url: dom-optionaleffecttiming-fill
 urlPrefix: https://webidl.spec.whatwg.org/; type: dfn; spec: webidl
     text: resolve a promise; url: resolve
 urlPrefix: http://www.ecma-international.org/ecma-262/6.0/#sec-; type: dfn; spec: ecma-262
@@ -210,13 +214,23 @@ Add:
 > (e.g. scroll) timeline, the duration has a fixed upper bound. In this
 > case, the timeline is a <dfn lt="progress-based timeline">progress-based
 > timeline</dfn>, and its [=timeline duration=] is 100%.
-
-<h3 id="animation-frame-loop">Animation Frames</h3>
-
-Update the note on the first step of the algorithm by adding the following bullet:
-
-> *   Updating the [=animation trigger state|state=] of [=animation triggers=]
->     by running the [=updating animation trigger state=] procedure.
+>
+> <dfn>minimum timeline time</dfn>
+>
+> For a [=progress-based timeline=], the minimum timeline time is the minimum
+> value that can be produced for the timeline. For a
+> [=monotonically increasing timeline=], minimum timeline time is -infinity.
+>
+> <dfn>maximum timeline time</dfn>
+>
+> For a [=progress-based timeline=], the maximum timeline time is the maximum
+> possible value producible for timeline time, and matches the
+> [=timeline duration=]. For a [=monotonically increasing timeline=]. it is
+> +infinity.
+>
+> Note: The minimum and maximum values will be the values associated with the
+> minimum and maximum scroll offsets, respectively, when using a scroll
+> timeline.
 
 <h3 id="animations">Animations</h3>
 
@@ -418,7 +432,7 @@ value of <var>time</var> is based on the first condition that matches:
     :   If <em>all</em> of the following conditions are true:
 
         *   The animation is associated with a [=progress-based timeline=], and
-        *   <var>time</var> is not a CSSNumeric value with percent units:
+        *   <var>time</var> is not a {{CSSNumericValue}} with percent units:
 
     ::  <a>throw</a> a <span class="exceptionname">TypeError</span>.
     ::  return false;
@@ -654,8 +668,10 @@ as CSS Animations [[CSS-ANIMATIONS-1]].
 
     </dl>
 
-1.  If |has finite timeline| and |previous current time| is unresolved:
-    *   Set the flag |auto align start time| to true.
+1.  If |has finite timeline| and |auto-rewind| is true:
+
+    1.   Set the flag |auto align start time| to true.
+    1.   Set the |animation|'s <a>hold time</a> to |previous current time|.
 
     Note: If play is called for a CSS animation during style update,
     the |animation|'s [=animation/start time=] cannot be reliably calculated until post layout since the start time is to align with the start or end of the animation range (depending on the [=playback rate=]).
@@ -817,6 +833,8 @@ The procedure for <dfn export for="animation">calculating an auto-aligned start 
 
     1.  Set [=animation/start time=] to |start offset| if [=effective playback rate=] &ge; 0,
         and |end offset| otherwise.
+
+    1.  [=Apply any pending playback rate=] on |animation|.
 
     1.  Clear [=hold time=].
 
@@ -1232,55 +1250,34 @@ condition:
 Add the following definitions to the list used in determining the phase of
 an <a>animation effect</a>.
 
-:   <dfn>at progress timeline boundary</dfn>
-::  Determined using the following procedure:
+:   <dfn>at timeline boundary</dfn>
+::  Determined based on the first matching condition:
 
-    1.  If <em>any</em> of the following conditions are true:
-        *   the associated <a>animation</a>'s timeline is not a
-            [=progress-based timeline=], or
-        *   the associated <a>animation</a>'s [=timeline duration=] is
-            unresolved or zero, or
-        *   the <a>animation</a>'s [=playback rate=] is zero
+    <dl class="switch">
+        :   If the [=minimum timeline time=] matches the
+            [=timeline current time=]:
 
-        return false
+        ::  Return true
 
-    1.  Let <var>effective start time</var> be the <a>animation</a>'s
-        [=animation/start time=] if resolved, or zero otherwise.
+        :   If the [=maximum timeline time=] matches the
+            [=timeline current time=]:
 
-    1.  Set <var>unlimited current time</var> based on the first matching
-        condition:
-
-        :   [=animation/start time=] is resolved:
-
-        ::  <code>(<var>timeline time</var> - [=animation/start time=])
-            &times; [=playback rate=]</code>
+        ::  Return true
 
         :   Otherwise
 
-        ::  <code>animation's [=animation/current time=]</code>
+        ::  Return false
+    </dl>
 
-    1.  Let <var>effective timeline time</var> be
-        <code>|unlimited current time| / <a>animation</a>'s
-        [=playback rate=] + |effective start time|</code>
-
-    1.  Let <var>effective timeline progress</var> be
-        <code><var>effective timeline time</var> / [=timeline duration=]</code>
-
-    1.  If <var>effective timeline progress</var> is 0 or 1, return true,
-        otherwise false.
-
-Issue: This procedure is not strictly correct for a paused
-animation if the <a>animation</a>'s current time is explicitly set, as this can
-introduce a lead or lag, between the <a>timeline</a>'s current time and
-<a>animation</a>'s current time.
-
-Issue: This procedure can likely be simplified, and instead determine if at a
-scrolling boundary regardless of playback rate or start time. The surprising
-behavior that this is trying to prevent is an animation becoming inactive
-precisely at the scroll limit, alleviating the need for set a fill-mode with
-a ScrollTimeline. Checking if timeline [=timeline/current time=] is
-0 or timeline duration may be sufficient.
-
+    Note: The intent of this procedure for use in phase determination is to
+    avoid the need for fill-mode when using a scroll-timeline where the active
+    timeline range spans the full scroll range, or a view-timeline where the
+    subject is aligned with the start or end of the source scroll container.
+    This algorithm is not intended to handle the general case, but rather
+    avoids complications, such as when a view timeline subject  that is not
+    aligned with either bound of the scroll container being a candidate when the
+    magnitude of the playbackRate > 1. The algorithm also doesn't handle paused
+    animations. A more general solution is potentially feasible.
 
 Replace:
 
@@ -1303,7 +1300,7 @@ with:
 >     <em>or</em>
 > 1.  the <a>animation direction</a> is "backwards" and the <a>local
 >     time</a> is equal to the <a>before-active boundary time</a>  and not
->     <a>at progress timeline boundary</a>.
+>     <a>at timeline boundary</a>.
 
 
 Replace:
@@ -1327,7 +1324,7 @@ with:
 >     time</a>, <em>or</em>
 > 1.  the <a>animation direction</a> is "forwards" and the <a>local
 >     time</a> is equal to the <a>active-after boundary time</a> and not
->     <a>at progress timeline boundary</a>.
+>     <a>at timeline boundary</a>.
 
 
 <h4 id="fill-modes">Fill modes</h4>
@@ -2127,6 +2124,14 @@ Update the description of an effect that targets a non-animated property as:
 
 <h4 id="the-effect-value-of-a-keyframe-animation-effect">The effect value of a keyframe effect</h4>
 
+Issue: The implicit keyframe generation steps in Web Animations Level 1
+need to be reconciled with the behavior defined for
+[[scroll-animations-1#named-range-keyframes|named timeline range keyframe selectors]]
+in Scroll Animations.
+Scroll Animations currently overrides those steps but that overridden behavior
+should be incorporated directly in this algorithm.
+See <a href="https://github.com/w3c/csswg-drafts/issues/14309">issue 14309</a>.
+
 The procedure for computing the <a>effect value</a> of a single property
 referenced by a <a>keyframe effect</a> as one of its <a>target properties</a>,
 for a given <var ignore=''>iteration progress</var>, <var>current iteration</var> and
@@ -2190,7 +2195,7 @@ as follows:
 :   <dfn lt="iteration composite operation replace">replace</dfn>
 ::  Each successive iteration is calculated independently of previous
     iterations.
-:   <dfn lt="iteration composite operation accumulate">accumulate
+:   <dfn lt="iteration composite operation accumulate">accumulate</dfn>
 ::  Successive iterations of the animation are <a
     lt="value accumulation">accumulated</a> with the
     final value of the previous iteration.
@@ -2351,227 +2356,6 @@ order of execution is the same as that defined for <a>animation effects</a> in
 Items sorted earlier are executed before those sorted later.
 
 </ins>
-
-Animation Triggers {#triggers}
------------------
-
-### Overview ### {#triggers-overview}
-
-An <dfn export>animation trigger</dfn> is used to control the playback
-of its associated [=animation=] for time-driven animations.
-Like animations, [=animation triggers=] are associated with a [=timeline=]
-and are attached to an [=animation attachment range|attachment range=].
-
-Issue: Should there be any effect of triggers on scroll-driven animations?
-
-### Animation Trigger Internal State ### {#trigger-state}
-
-An [=animation trigger=] |trigger|
-has an internal boolean <dfn export>did trigger</dfn> flag, which is initially false,
-and an internal <dfn export lt="animation trigger state">state</dfn> with
-these possible values:
-
-<dl dfn-for="animation trigger state">
-  <dt><dfn>idle</dfn>
-    <dd>
-      The [=animation effect=] associated |animation| remains in
-      its [=animation effect/before phase=] and stays at zero [=animation/current time=].
-
-    <dt><dfn>primary</dfn>
-    <dd>
-      When switched to this value the [=animation trigger state/primary=] behavior type defined by |type| is applied to |animation|.
-
-    <dt><dfn>inverse</dfn>
-    <dd>
-      When switched to this value the [=animation trigger state/inverse=] behavior type defined by |type| is applied to |animation|.
-</dl>
-
-The values of [=animation trigger state|state=] and [=did trigger=] are
-updated by the [=updating animation trigger state=] procedure, described below.
-
-Issue: Do we need a formal resolution on the spec of the idle state?
-
-### Animation Trigger Behavior ### {#trigger-behaviors}
-
-An [=animation trigger=] has an associated <dfn export>animation trigger behavior</dfn>
-which, along with [=did trigger=] and [=animation trigger state|state=],
-determines the [=animation trigger|trigger=]'s effect on its
-associated [=animation=]'s playback.
-
-The [=animation effect=] associated with an [=animation trigger=]
-in the [=animation trigger state/idle=] state
-remains in its [=animation effect/before phase=] and
-stays at zero [=animation/current time=],
-regardless of the trigger's [=did trigger=] flag or [=animation trigger state|state=].
-Otherwise, the effect on playback is as follows for
-given values of <var ignore=''>behavior</var>:
-
-<dl>
-  <dt>''animation-trigger-behavior/once''</dt>
-  <dd>
-    <dl class=switch>
-      : If [=animation trigger state|state=] is [=animation trigger state/primary=],
-      :: the effect is to [=play an animation|trigger=] the associated animation.
-
-      : Otherwise,
-      :: the trigger has no effect.
-  </dl>
-  </dd>
-
-  <dt>''animation-trigger-behavior/repeat''</dt>
-  <dd>
-    <dl class=switch>
-      : If [=animation trigger state|state=] is [=animation trigger state/primary=],
-      :: the effect is to [=play an animation|trigger=] the associated animation.
-
-      : If [=animation trigger state|state=] is [=animation trigger state/inverse=],
-      :: the effect is to reset the associated [=animation effect=] back to
-         its [=animation effect/before phase=] and its associated [=animation=]’s
-         [=animation/start time=] to zero.
-  </dl>
-  </dd>
-
-  <dt>''animation-trigger-behavior/alternate''
-  <dd>
-    <dl class=switch>
-      : If [=animation trigger state|state=] is [=animation trigger state/primary=]
-        and [=did trigger=] is false,
-      :: the effect is to [=play an animation|trigger=] the associated animation.
-
-      : If [=animation trigger state|state=] is [=animation trigger state/primary=]
-        and [=did trigger=] is true,
-      :: the effect is to [=reverse an animation|reverse=] the associated animation.
-
-      : If [=animation trigger state|state=] is [=animation trigger state/inverse=]
-      :: the effect is to [=reverse an animation|reverse=] the associated animation.
-  </dl>
-  </dd>
-
-  <dt>''animation-trigger-behavior/state''
-  <dd>
-    <dl class=switch>
-      : If [=animation trigger state|state=] is [=animation trigger state/primary=]
-      :: the effect is to [=play an animation|trigger or resume=] the associated animation.
-
-      : If [=animation trigger state|state=] is [=animation trigger state/inverse=]
-      :: the effect is to [=pause an animation|pause=] the associated animation.
-  </dl>
-  </dd>
-</dl>
-
-Issue: Do we need a proper definition for "behavior types primary/inverse"?
-
-### Animation Trigger Active Interval ### {#trigger-active-interval}
-
-Each [=animation trigger=] defines an <dfn for="animation trigger">active interval</dfn>
-and only one such interval. This interval is the segment of the timeline’s progress
-during which the trigger’s [=animation trigger state|state=] is set to [=animation trigger state/primary=].
-
-### Animation Trigger Ranges ### {#trigger-ranges}
-
-An [=animation trigger=] has two [=animation attachment range|ranges=],
-the <dfn>default range</dfn> and the <dfn>exit range</dfn>.
-The [=exit range=] is used to replace [=default range=] and extend
-the [=animation trigger/active interval|active interval=].
-
-Issue: Should we specify that that exit range’s edges can only be equal to or greater than the default range’s edges?
-
-Depending on its most recent [=animation trigger state|state=] |state|, the
-[=animation trigger/active interval|active interval=] is defined as follows:
-
-<dl class=switch>
-  : If |state| is [=animation trigger state/primary=],
-  ::
-    Then |interval| is set to [=exit range=].
-
-  : Otherwise,
-  ::
-    |interval| is [=default range=].
-
-</dl>
-
-### Setting a Trigger of an Animation ### {#setting-animation-trigger}
-
-  <div algorithm="Setting a Trigger of an Animation">
-    The procedure of <dfn>setting a trigger of an animation</dfn> |animation|,
-    to |new trigger|, is as follows:
-
-    1. Let |old trigger| be the current [=animation trigger=] of |animation|, if any.
-
-    1. If |new trigger| is the same object as |old trigger|, abort this procedure.
-
-    1. Let the [=animation trigger|trigger=] of |animation| be |new trigger|.
-
-    1. Run the procedure to [=updating animation trigger state=] for |new trigger|.
-  </div>
-
-### Setting the timeline of an Animation Trigger ### {#setting-trigger-timeline}
-
-  <div algorithm="setting timeline of animation trigger">
-    The procedure of <dfn>setting timeline of animation trigger</dfn> |trigger|,
-    to |new timeline| which may be <code>null</code>, is as follows:
-
-    1. Let |old timeline| be the current value of |trigger|.{{AnimationTrigger/timeline}}, if any.
-
-    1. If |new timeline| is the same object as |old timeline|, abort this procedure.
-
-    1. Set |trigger|.{{AnimationTrigger/timeline}} to |new timeline|.
-
-    1. Run the [=updating animation trigger state=] procedure for |trigger|.
-  </div>
-
-### Updating Animation Trigger State ### {#updating-trigger-state}
-
-<div algorithm="updating animation trigger state">
-  The procedure of <dfn>updating animation trigger state</dfn>
-  of an [=animation trigger=] |trigger| is as follows:
-
-  1. Let |did trigger| be the current value of |trigger|'s [=did trigger=] flag.
-
-  1. Let |behavior| be |trigger|'s associated [=animation trigger behavior=].
-
-  1. Set |trigger|.[=animation trigger state|state=] as follows:
-    <dl class=switch>
-      : If |trigger|’s [=local time=] is [=unresolved=],
-      ::
-        Then abort this procedure.
-
-      : Otherwise,
-      ::
-
-        <dl class=switch>
-          : If |behavior| is ''animation-trigger-behavior/once'' and |did trigger| is true,
-          ::
-            Then abort this procedure.
-
-          : Otherwise,
-          ::
-
-            <dl class=switch>
-              : If |trigger| is inside its [=animation trigger/active interval|active interval=],
-              ::
-                  1. Set |trigger|.[=animation trigger state|state=] to [=animation trigger state/primary=].
-                  1. Set |trigger|.[=did trigger=] to true.
-
-              : Otherwise,
-              ::
-
-                <dl class=switch>
-                  : If |did trigger| is true,
-                  ::
-                      Set |trigger|.[=animation trigger state|state=] to [=animation trigger state/inverse=].
-
-                </dl>
-
-            </dl>
-
-        </dl>
-
-    </dl>
-
-</div>
-
-Issue: Should it be the correct/expected behavior for the "did trigger" flag to reset to false if the timeline becomes idle again?
 
 <!-- End of animation model -->
 
@@ -2841,7 +2625,7 @@ partial dictionary OptionalEffectTiming {
 Note: In this version of the spec, duration is not settable as a
 CSSNumericValue; however, duration may be returned as a CSSNumericValue when
 resolving the duration in {{AnimationEffect/getComputedTiming()}}. Future
-versions of the spec may enable setting the duration as a CSSNumeric value,
+versions of the spec may enable setting the duration as a {{CSSNumericValue}},
 where the unit is a valid time unit or percent.
 
 <div class="attributes">
@@ -2867,6 +2651,32 @@ where the unit is a valid time unit or percent.
     > <a>animation effect</a> that may follow, for example, in a
     > <a>sequence effect</a>. The |specified end delay| is converted to an
     > <a>end delay</a> following the [=normalize specified timing=] procedure.
+
+:   The {{EffectTiming/fill}} and {{OptionalEffectTiming/fill}} members
+::  Replace:
+
+    > When performing timing calculations
+    > the special string value <code>auto</code> is expanded
+    > to [=fill mode/none=].
+
+    with:
+
+    > When performing timing calculations
+    > the special string value <code>auto</code> is expanded
+    > to one of the [=fill modes=] recognized by the timing model
+    > as follows:
+    >
+    > <dl class=switch>
+    >
+    > : If the [=animation effect=] to which the fill mode is being applied
+    >     is a [=keyframe effect=],
+    > ::
+    >     Use [=fill mode/none=] as the [=fill mode=].
+    >
+    > : Otherwise,
+    > ::  Use [=fill mode/both=] as the [=fill mode=].
+    >
+    > </dl>
 
 :   <dfn dict-member for=EffectTiming>duration</dfn><dfn dict-member
     for=OptionalEffectTiming lt=duration></dfn>
@@ -3405,6 +3215,8 @@ partial dictionary KeyframeEffectOptions {
 ::  The <a>iteration composite operation</a> used to define the way
     animation values build from iteration to iteration.
 
+</div>
+
 <h3 id="the-iterationcompositeoperation-enumeration">The IterationCompositeOperation enumeration</h3>
 
 The possible values of an <a>animation effect</a>'s
@@ -3497,33 +3309,6 @@ with which it is associated is updated.
 The <code>Animatable</code> interface mixin {#the-animatable-interface-mixin}
 ----------------------------------------
 
-The {{Animatable}} mixin interface
-is modified to add the following members:
-
-<div dfn-type=method class=methods
-       dfn-for="Animatable">
-
-  : <dfn lt="animate(keyframes, options)">Animation animate(<var ignore=''>keyframes</var>, <var>options</var>)</dfn>
-  ::  Amend step 6 of the procedure as follows:
-
-    6. If |options| is a {{KeyframeAnimationOptions}} object,
-        let |trigger| be the <code>trigger</code> member of |options|
-        or, if <code>trigger</code> member of |options| is missing,
-        a newly created {{AnimationTrigger}} with an empty
-        {{AnimationTriggerOptions}} dictionary as its options.
-
-    7. Run the procedure to [=setting a trigger of an animation=] for |animation|
-        with the |auto-rewind| flag set to true.
-
-</div>
-
-<wpt>
-    interfaces/Animatable/animate-no-browsing-context.html
-    interfaces/Animatable/animate.html
-    interfaces/Animatable/getAnimations-iframe.html
-    interfaces/Animatable/getAnimations.html
-</wpt>
-
 The {{KeyframeAnimationOptions}} dictionary interface
 is modified to add the following members:
 
@@ -3560,10 +3345,6 @@ partial dictionary KeyframeAnimationOptions {
     and {{TimelineRangeOffset/offset}};
     a {{CSSNumericValue}} is interpreted as a {{TimelineRangeOffset}}
     with that {{TimelineRangeOffset/offset}} and a null {{TimelineRangeOffset/rangeName}}.
-
-:   <dfn dict-member for=KeyframeAnimationOptions>trigger</dfn>
-::  If present, specifies the <a>animation</a>’s associated [=animation trigger=]
-    by running the procedure of [=setting a trigger of an animation=].
 
 </div>
 
@@ -3628,165 +3409,6 @@ Update the type for the AnimationPlaybackEventInit members.
 
 </div>
 
-<h3 id="the-animationtrigger-interface">The <code>AnimationTrigger</code> interface</h3>
-
-<pre class='idl'>
-[Exposed=Window]
-interface AnimationTrigger {
-  constructor(optional AnimationTriggerOptions options = {});
-  attribute AnimationTimeline timeline;
-  attribute AnimationTriggerBehavior behavior;
-  attribute any rangeStart;
-  attribute any rangeEnd;
-  attribute any exitRangeStart;
-  attribute any exitRangeEnd;
-};
-</pre>
-
-<wpt>
-    interfaces/TimelineTrigger/constructor.html
-</wpt>
-
-<div dfn-type=constructor class=constructors dfn-for="AnimationTrigger">
-  : <dfn lt="AnimationTrigger(options)">AnimationTrigger(|options|)</dfn>
-  ::
-      Creates a new {{AnimationTrigger}} object using the following procedure:
-
-      1. Create a new {{AnimationTrigger}} object, |trigger|.
-
-      1. Set |trigger|.[=did trigger=] to false.
-
-      1. Set |trigger|.[=animation trigger state|state=] to [=animation trigger state/idle=].
-
-      1. Set |trigger|.{{AnimationTrigger/behavior}} to |options|.{{AnimationTriggerOptions/behavior}}.
-
-      1. Set [=default range=] of |trigger| using |options|.{{AnimationTriggerOptions/rangeStart}} and |options|.{{AnimationTriggerOptions/rangeEnd}},
-          following the same rules as the KeyframeAnimationOption
-          <a href="#dom-keyframeanimationoptions-rangestart">rangeStart</a> and
-          <a href="#dom-keyframeanimationoptions-rangeend">rangeEnd</a> respectively.
-
-      1. Set [=exit range=] of |trigger| using |options|.{{AnimationTriggerOptions/exitRangeStart}} and |options|.{{AnimationTriggerOptions/exitRangeEnd}},
-          following the same rules above for [=default range=], unless they are set to
-          "auto", in which case they are set to their corresponding side
-          of the [=default range=].
-
-      1. Run the procedure for [=setting timeline of animation trigger=]
-          on |trigger| passing |options|.{{AnimationTriggerOptions/timeline}} as the <var ignore>new timeline</var>.
-
-      <div dfn-type=argument class=parameters
-           dfn-for="AnimationTrigger/AnimationTrigger(options)">
-
-          : <dfn>options</dfn>
-          ::  Configuration parameters for the newly-created trigger.
-
-      </div>
-
-</div>
-
-<div dfn-type=attribute class=attributes
-       dfn-for="AnimationTrigger">
-
-  : <dfn>timeline</dfn>
-  ::
-      Returns the [=timeline=] for this trigger
-      or `null` if this timeline is [=inactive timeline|inactive=].
-
-  : <dfn>behavior</dfn>
-  ::
-      Returns the [=animation trigger behavior|behavior=] of this trigger.
-
-  : <dfn>rangeStart</dfn>
-  ::
-      Returns the [=default range=]’s start of this trigger.
-
-  : <dfn>rangeEnd</dfn>
-  ::
-      Returns the [=default range=]’s end of this trigger.
-
-  : <dfn>exitRangeStart</dfn>
-  ::
-      Returns the [=exit range=]’s start of this trigger.
-
-  : <dfn>exitRangeEnd</dfn>
-  ::
-      Returns the [=exit range=]’s end of this trigger.
-
-</div>
-
-<h3 id="the-animationtriggeroptions-dictionary">The <code>AnimationTriggerOptions</code> dictionary</h3>
-
-<pre class='idl'>
-dictionary AnimationTriggerOptions {
-  AnimationTimeline? timeline;
-  AnimationTriggerBehavior? behavior = "once";
-  (TimelineRangeOffset or CSSNumericValue or CSSKeywordValue or DOMString) rangeStart = "normal";
-  (TimelineRangeOffset or CSSNumericValue or CSSKeywordValue or DOMString) rangeEnd = "normal";
-  (TimelineRangeOffset or CSSNumericValue or CSSKeywordValue or DOMString) exitRangeStart = "auto";
-  (TimelineRangeOffset or CSSNumericValue or CSSKeywordValue or DOMString) exitRangeEnd = "auto";
-};
-</pre>
-
-<div dfn-type=dict-member class=members
-       dfn-for="AnimationTriggerOptions">
-
-  : <dfn>timeline</dfn>
-  ::
-      The timeline to which the trigger is associated.
-      If not specified, the trigger is associated with [=default document timeline=].
-
-  : <dfn>behavior</dfn>
-  ::
-      The behavior of the trigger.
-      If not specified, the trigger's behavior is ''animation-trigger-type/once''.
-
-  : <dfn>rangeStart</dfn>
-  ::
-      The start of the trigger’s [=default range=].
-      If not specified, the [=default range=]’s start is set to "normal".
-
-  : <dfn>rangeEnd</dfn>
-  ::
-      The end of the trigger’s [=default range=].
-      If not specified, the [=default range=]’s end is set to "normal".
-
-  : <dfn>exitRangeStart</dfn>
-  ::
-      The start of the trigger’s [=exit range=].
-      If not specified, the [=exit range=]’s start is set to "auto".
-
-  : <dfn>exitRangeEnd</dfn>
-  ::
-      The end of the trigger’s [=exit range=].
-      If not specified, the [=exit range=]’s end is set to "auto".
-
-</div>
-
-<h3 id="the-animationtriggerbehavior-enumeration">The <code>AnimationTriggerBehavior</code> enumeration</h3>
-
-<pre class='idl'>
-enum AnimationTriggerBehavior { "once", "repeat", "alternate", "state" };
-</pre>
-
-<dl dfn-type=enum-value
-      dfn-for="AnimationTriggerBehavior">
-
-  : <dfn>once</dfn>
-  ::
-      ''animation-trigger-behavior/once''.
-
-  : <dfn>repeat</dfn>
-  ::
-      ''animation-trigger-behavior/repeat''.
-
-  : <dfn>alternate</dfn>
-  ::
-      ''animation-trigger-behavior/alternate''.
-
-  : <dfn>state</dfn>
-  ::
-      ''animation-trigger-behavior/state''.
-
-</dl>
 
 <h3 id="model-liveness">Model liveness</h3>
 
