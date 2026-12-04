@@ -2,10 +2,10 @@
 
 ## Authors:
 
-- [Chris Lilley] (W3C)
-
+- Chris Lilley (W3C)
 
 ## Participate
+
 - [Issue tracker](https://github.com/w3c/csswg-drafts/issues?q=is%3Aissue+state%3Aopen+label%3Acss-color-4+sort%3Aupdated-desc)
 
 ## Table of Contents [if the explainer is longer than one printed page]
@@ -17,14 +17,52 @@
 
 ## Introduction
 
-[The "executive summary" or "abstract".
-Explain in a few sentences what the goals of the project are,
-and a brief overview of how the solution works.
-This should be no more than 1-2 paragraphs.]
+CSS Color 4 expands the Web platform beyond sRGB,
+and defines color space conversion, color interpolation, and gamut mapping.
+This specification is now the normative reference for color
+in other CSS specifications, and also in the HTML LS.
+It is very widely implemented, and is moving towards W3C Recommendation.
+
+_This explainer focuses on changes since the previous (2020) TAG review._
 
 ## User-Facing Problem
 
-[What is the **end-user need** which this project aims to address?]
+CSS content creators were restricted to the **narrow-gamut sRGB** color space, from 1998;
+many everyday colors are outside this gamut and could not be used on the Web.
+Meanwhile, since around 2015, wide-gamut displays have become commonplace,
+and native apps are able to use all displayable colors.
+Several wider-gamut colorspaces ave found industry adoption,
+but CSS did not support them.
+
+In the image below, the sRGB gamut is the smallest, innermost shape while the outer two
+are common wide-gmut spaces - Display P3, and ITU Rec.BT 2020.
+Neutral grays are in the center of the diagram,
+nd colorfulness is the distance from this neutral axis.
+
+![Three color gamuts, in Oklab color space](./images/sRGB-DisplayP3-rec2020-in-Oklab.png)
+
+CSS lacked color manipulation functions,
+so authors were forced to use server-side preprocessors
+which often used the HSL colorspace.
+This has well-known usability problems, and is not perceptually uniform.
+In consequence, programatically generated color palettes
+often required hand correction before being usable in production.
+
+The Web platform interpolated colors (for example, in gradients)
+directly in the gamma-encoded sRGB space.
+As this is not perceptually uniform,
+the resulting colors deviated from the expected hue and were typically too dark.
+
+Generating and manipulating colors in wide gamut spaces
+often produces colors which are **too colorful** to be displayed on a given screen
+(outside the screen gamut).
+This problem has been widely studied in the color science literature
+(for an overview, consult [Ján Morovič, _Color Gamut Mapping_ Wiley,
+2008](https://onlinelibrary.wiley.com/doi/pdf/10.1002/9780470758922.fmatter))
+and is generally solved by producing a similar color of the exact same hue and lightness,
+but with less chroma (colorfulness).
+The Web platform did not provide this feature,
+which is common in print environments and in native applications.
 
 ### Goals [or Motivating Use Cases, or Scenarios]
 
@@ -32,8 +70,9 @@ This should be no more than 1-2 paragraphs.]
 
 ### Non-goals
 
-[If there are "adjacent" goals which may appear to be in scope but aren't,
-enumerate them here. This section may be fleshed out as your design progresses and you encounter necessary technical and other trade-offs.]
+High Dynamic Range (HDR) colors are out of scope for this specification,
+as that area of color science is less mature and changing rapidly.
+(A separate specification, CSS Color HDR, is starting to address that aspect).
 
 ## User research
 
