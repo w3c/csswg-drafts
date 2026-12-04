@@ -154,7 +154,7 @@ The proposed API was designed with help from Sebastian Zartner, Lea Verou, Bramu
 
 ```
 freeform-gradient( <color-interpolation-method>? , <freeform-point># )
-<freeform-point> = <color> <number>? <position>
+<freeform-point> = <color> <position> [ / <number [-∞,∞]> ]?
 ```
 
 The syntax lists each colour stop with a number representing the spread value and position. The author can optionally list multiple positions to form a line.
