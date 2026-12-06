@@ -3,7 +3,7 @@
 From https://github.com/w3ctag/design-reviews/issues/new?template=010-wg-revision-review.yaml
 
 - The WG's request for this TAG review: https://  <!-- Usually a deep link into minutes or an email thread. -->
-- TAG review of the previous version of this specification, if any: https://github.com/w3ctag/design-reviews/issues/####
+- TAG review of the previous version of this specification, if any: https://github.com/w3ctag/design-reviews/issues/488
 - A description of what has changed since our previous review: https://...#section
 
 <!-- Make a copy of the below items for each distinct feature that
