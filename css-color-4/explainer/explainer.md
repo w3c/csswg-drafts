@@ -36,7 +36,7 @@ CSS content creators were restricted to the **narrow-gamut sRGB** color space, f
 many everyday colors are outside this gamut and could not be used on the Web.
 Meanwhile, since around 2015, wide-gamut displays have become commonplace,
 and native apps are able to use all displayable colors.
-Several wider-gamut colorspaces ave found industry adoption,
+Several wider-gamut colorspaces have found industry adoption,
 but CSS did not support them.
 
 In the image below, the sRGB gamut is the smallest, innermost shape while the outer two
