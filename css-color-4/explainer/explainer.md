@@ -23,30 +23,38 @@ This specification is now the normative reference for color
 in other CSS specifications, and also in the HTML LS.
 It is very widely implemented, and is moving towards W3C Recommendation.
 
-_This explainer focuses on **changes** since the previous (2020) TAG reviews:
-
-- [488](https://github.com/w3ctag/design-reviews/issues/488)
-- [315](https://github.com/w3ctag/design-reviews/issues/315)
+This explainer focuses on **changes** since the previous (2020) TAG reviews: [#488](https://github.com/w3ctag/design-reviews/issues/488) and [#315](https://github.com/w3ctag/design-reviews/issues/315).
 
 ## User-Facing Problems
 
 ### sRGB-only
 
-CSS content creators were restricted to the **narrow-gamut sRGB** color space, from 1998;
+CSS content creators were restricted to the **narrow-gamut sRGB** color space from 1998;
 many everyday colors are outside this gamut and could not be used on the Web.
 Meanwhile, since around 2015, wide-gamut displays have become commonplace,
 and native apps are able to use all displayable colors.
 Several wider-gamut colorspaces have found industry adoption,
 but CSS did not support them.
 
-In the image below, the sRGB gamut is the smallest, innermost shape while the outer two
+In the image below, the sRGB gamut (the range of colors that can be represented) is the smallest, innermost shape while the outer two
 are common wide-gamut spaces - [Display P3](https://www.w3.org/TR/css-color-4/#predefined-display-p3), and [ITU Rec.BT 2020](https://www.w3.org/TR/css-color-4/#predefined-rec2020).
 (Both of these are supported in CSS Color 4).
-Neutral grays, blck and white are in the center of the diagram,
-and colorfulness is the distance from this neutral axis.
-Hue is the 0° - 360° angle around that neutral axis.
+The Display P3 gamut is approximately **50% larger** than that of sRGB, and Rec.BT 2020 is even larger.
+
+[^chroma]: aka chroma or saturation
+
+<figure>
 
 ![Three color gamuts, in Oklab color space](./images/sRGB-DisplayP3-rec2020-in-Oklab.png)
+
+<figcaption>
+
+**Interpreting the diagram:** Neutral grays, black and white are in the center of the diagram,
+and colorfulness[^chroma] is the distance from this neutral axis.
+Hue is the 0° - 360° angle around that neutral axis.    
+</figcaption>
+
+</figure>
 
 ### Generating or adjusting colors
 
