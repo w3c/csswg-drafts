@@ -23,9 +23,12 @@ This specification is now the normative reference for color
 in other CSS specifications, and also in the HTML LS.
 It is very widely implemented, and is moving towards W3C Recommendation.
 
-_This explainer focuses on changes since the [previous (2020) TAG review](https://github.com/w3ctag/design-reviews/issues/488)._
+_This explainer focuses on **changes** since the previous (2020) TAG reviews:
 
-## User-Facing Problem
+- [488](https://github.com/w3ctag/design-reviews/issues/488)
+- [315](https://github.com/w3ctag/design-reviews/issues/315)
+
+## User-Facing Problems
 
 ### sRGB-only
 
@@ -91,6 +94,21 @@ and is generally solved by producing a similar color of the exact same hue and l
 but with less chroma (colorfulness).
 The Web platform did not provide this feature,
 which is common in print environments and in native applications.
+
+The image below shows, on the top row, ten color swatches,
+all inside sRGB gamut,
+evenly spaced around the hue circle in Oklch.
+Out of gamut colors were generated
+by multiplying chroma (colorfulness) by three.
+The second row gamut maps these back inside sRGB;
+lightness and hue remain constant.
+The third row simply clips the sRGB values,
+producing undesirable hue shifts and changing the lightness.
+
+![gamut mapping vs. clipping](./images/gamut-mapping.svg)
+
+Gamut mapping uses the [Ray Trace algorithm](https://www.w3.org/TR/css-color-4/#GMA-Raytrace) from CSS Color 4.
+
 
 ### Goals [or Motivating Use Cases, or Scenarios]
 
@@ -199,9 +217,9 @@ that have been taken into account during the design process.]
 
 ## Stakeholder Feedback / Opposition
 
-[Implementors and other stakeholders may already have publicly stated positions on this work. If you can, list them here with links to evidence as appropriate.]
-
 [Widely implemented in browsers](https://wpt.fyi/results/css/css-color?label=master&product=chrome%5Bexperimental%5D&product=edge%5Bexperimental%5D&product=firefox%5Bexperimental%5D&product=safari%5Bexperimental%5D&product=ladybird&product=servo) in Chrome, Edge, Firefox, Safari, Ladybird and Servo.
+
+_(Those WPT also cover CSS Color 5)_
 
 <!-- - [Implementor A] : Positive
 - [Stakeholder B] : No signals
