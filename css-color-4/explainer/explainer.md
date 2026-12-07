@@ -93,7 +93,7 @@ This problem has been widely studied in the color science literature
 and is generally solved by producing a similar color of the exact same hue and lightness,
 but with less chroma (colorfulness).
 The Web platform did not provide this feature,
-which is common in print environments and in native applications.
+which is however common in print environments and in native applications.
 
 The image below shows, on the top row, ten color swatches,
 all inside sRGB gamut,
@@ -102,7 +102,7 @@ Out of gamut colors were generated
 by multiplying chroma (colorfulness) by three.
 The second row gamut maps these back inside sRGB;
 lightness and hue remain constant
-while the chroma is the largest that will fit for that hue and lightness..
+while the chroma for each swatch is the largest that will fit for that hue and lightness.
 The third row simply clips the sRGB values,
 producing undesirable hue shifts and changing the lightness.
 
