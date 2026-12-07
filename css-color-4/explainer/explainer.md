@@ -40,7 +40,7 @@ Several wider-gamut colorspaces ave found industry adoption,
 but CSS did not support them.
 
 In the image below, the sRGB gamut is the smallest, innermost shape while the outer two
-are common wide-gamut spaces - Display P3, and ITU Rec.BT 2020.
+are common wide-gamut spaces - [Display P3](https://www.w3.org/TR/css-color-4/#predefined-display-p3), and [ITU Rec.BT 2020](https://www.w3.org/TR/css-color-4/#predefined-rec2020).
 (Both of these are supported in CSS Color 4).
 Neutral grays, blck and white are in the center of the diagram,
 and colorfulness is the distance from this neutral axis.
@@ -61,9 +61,9 @@ In the diagram below, the starting and end colors are the same in both rows.
 The top row interpolates in HSL;
 the patches do not have a uniform visual lightness,
 and the hues do not look evenly spaced.
-The bottom row interpolates in Oklch (which CSS Color 4 supports);
+The bottom row interpolates in [Oklch](https://www.w3.org/TR/css-color-4/#ok-lab) (which [CSS Color 4 supports](https://www.w3.org/TR/css-color-4/#specifying-oklab-oklch));
 the lightness is uniform as is the hue spacing.
-ΔEOK2, defined in CSS Color 4, is a measure of visual color difference.
+ΔEOK2, [defined in CSS Color 4](https://www.w3.org/TR/css-color-4/#color-difference-OK2), is a measure of visual color difference.
 
 ![Interpolation in HSL and in Oklch](./images/hsl-vs-oklch-interpolation.svg)
 
@@ -88,7 +88,7 @@ Generating and manipulating colors in wide gamut spaces
 often produces colors which are **too colorful** to be displayed on a given screen
 (outside the screen gamut).
 This problem has been widely studied in the color science literature
-(for an overview, consult [Ján Morovič, _Color Gamut Mapping_ Wiley,
+(for an overview, consult [Ján Morovič, _Color Gamut Mapping_, Wiley,
 2008](https://onlinelibrary.wiley.com/doi/pdf/10.1002/9780470758922.fmatter))
 and is generally solved by producing a similar color of the exact same hue and lightness,
 but with less chroma (colorfulness).
@@ -101,7 +101,8 @@ evenly spaced around the hue circle in Oklch.
 Out of gamut colors were generated
 by multiplying chroma (colorfulness) by three.
 The second row gamut maps these back inside sRGB;
-lightness and hue remain constant.
+lightness and hue remain constant
+while the chroma is the largest that will fit for that hue and lightness..
 The third row simply clips the sRGB values,
 producing undesirable hue shifts and changing the lightness.
 
@@ -109,10 +110,11 @@ producing undesirable hue shifts and changing the lightness.
 
 Gamut mapping uses the [Ray Trace algorithm](https://www.w3.org/TR/css-color-4/#GMA-Raytrace) from CSS Color 4.
 
-
 ### Goals [or Motivating Use Cases, or Scenarios]
 
-- [A bulleted list of goals can help with comparing proposed solutions.]
+- Solve all of the user-facing problems
+- Provide a single, clearly defined sorce of terms, grammars, 
+    and algorithms for reference in other CSS and non-CSS specifications
 
 ### Non-goals
 
