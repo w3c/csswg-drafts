@@ -27,7 +27,7 @@ This explainer focuses on **changes** since the previous (2020) TAG reviews: [#4
 
 ## User-Facing Problems
 
-### sRGB-only
+### Limited renge of colors
 
 CSS content creators were restricted to the **narrow-gamut sRGB** color space from 1998;
 many everyday colors are outside this gamut and could not be used on the Web.
@@ -39,7 +39,7 @@ but CSS did not support them.
 In the image below, the sRGB gamut (the range of colors that can be represented) is the smallest, innermost shape while the outer two
 are common wide-gamut spaces - [Display P3](https://www.w3.org/TR/css-color-4/#predefined-display-p3), and [ITU Rec.BT 2020](https://www.w3.org/TR/css-color-4/#predefined-rec2020).
 (Both of these are supported in CSS Color 4).
-The Display P3 gamut is approximately **50% larger** than that of sRGB, and Rec.BT 2020 is even larger.
+The Display P3 gamut is approximately **50% larger** than that of sRGB, and Rec.BT 2020 is **150%** larger!
 
 [^chroma]: aka chroma or saturation
 
