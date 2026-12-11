@@ -18,6 +18,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 
 import bikeshed
+from bikeshed import messages
 from html.parser import HTMLParser
 
 def title_from_html(file):
@@ -62,8 +63,8 @@ def get_date_authored_timestamp_from_git(path):
 
 
 def get_bs_spec_metadata(folder_name, path):
-    spec = bikeshed.Spec(path)
-    spec.assembleDocument()
+    with bikeshed.Spec(path) as spec:
+        spec.assembleDocument()
 
     level = int(spec.md.level) if spec.md.level else 0
 
@@ -150,7 +151,7 @@ CURRENT_WORK_EXCEPTIONS = {
 # ------------------------------------------------------------------------------
 
 
-bikeshed.messages.state.dieOn = "nothing"
+messages.getState().dieOn = "nothing"
 
 specgroups = defaultdict(list)
 timestamps = defaultdict(list)
