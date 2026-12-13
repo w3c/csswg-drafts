@@ -10,11 +10,15 @@ ED: https://drafts.csswg.org/css-spatial-1/
 TR: https://www.w3.org/TR/css-spatial-1/
 Editor: Ada Rose Cannon, Apple, adarose@apple.com, w3cid 66378
 Editor: Elika J. Etemad / fantasai, Apple, http://fantasai.inkedblade.net/contact, w3cid 35400
-Abstract: This module introduces three-dimensional layout to the CSS rendering model.
+Abstract: This module introduces three-dimensional layout to the CSS rendering model,
+	creating [=spatial contexts=] and
+	extending [=relative positioning|relative=] and [=absolute positioning|absolute=] positioning
+	to handle the [=z axis=] (perpendicular to the canvas).
 Markup Shorthands: css yes
 </pre>
 
 <pre class='link-defaults'>
+spec:css2; type:dfn; text:canvas
 spec:css-transforms-1; type:type; text:<transform-list>
 spec:css-transforms-2; type:dfn; text:3d rendering context
 spec:css-position-3; type:dfn; text:weaker inset
@@ -26,15 +30,71 @@ spec:mediaqueries-5; type:dfn; text:false in the negative range
 spec:css-syntax-3; type:dfn; text:descriptor
 </pre>
 
+<style>
+	img {
+		width: auto;
+		height: auto;
+		max-width: stretch;
+		max-height: min(90vb, 20em) !important;
+		margin: 1em;
+	}
+	figure {
+		margin-inline: auto;
+	}
+</style>
+
 <h2 id='intro'>
 Introduction</h2>
 
 	<em>This section is not normative.</em>
 
-	This module introduces spatial (3-dimensional) layout to CSS,
-	creating [=spatial contexts=] and
-	extending [=relative positioning|relative=] and [=absolute positioning|absolute=] positioning
-	to handle the <dfn lt="z-axis|z axis">z-axis</dfn> (perpendicular to the canvas).
+	This module introduces spatial (3-dimensional) layout to CSS
+	by extending familiar concepts
+	like [=relative positioning|relative=] and [=absolute positioning|absolute=] positioning,
+	[[CSS-TRANSFORMS-2|transforms]], [[css-anchor-position-1|anchor positioning]], and [[css-align-3|box alignment]]
+	to work along the <dfn lt="z-axis|z axis">z-axis</dfn> (perpendicular to the [=canvas=], i.e. toward and away from the user)
+	within an established [=spatial context=].
+	Instead of simulating depth through graphical transforms on a flat canvas,
+	[=spatial containers=] let content actually exist in front of or behind the page
+	when rendered at real depth by capable displays.
+	This enables use cases from simple “raised off the page” effects to full portals into 3D worlds,
+	all expressed in declarative CSS, potentially conditioned by media queries,
+	and constrained by the user agent for comfort and safety.
+
+	With these new capabilities, developers can:
+	- Raise text, images, or UI elements off the page toward the user.
+		(See [[#spatial-context-front]] and [[#position-spatial-relative]].)
+	- Create “portals” that contain 3D worlds with their own coordinate systems.
+		(See [[#spatial-context-back]] and [[#position-spatial-absolute]].)
+	- Build responsive spatial experiences that fit within the allowed [=front limit=]
+		and can gracefully degrade to 2D.
+
+	For the user,
+	 - Safety and comfort is preserved by the browser's ability
+		to dynamically control the distance in front of the page at which content can be placed.
+		(See [[#front-limits]].)
+	 - DOM structure and reading order are preserved so the content remains accessible.
+	 - Spatial content can be integrated with existing web content rather than being a separate experience.
+
+	<div class="example">
+		For example, relative positioning can be used to shift an element forward towards the user:
+		<xmp highlight=css>
+			h1 {
+			    spatial: page;
+			}
+			h1 > span {
+			    inset-back: 1cm;
+			}
+		</xmp>
+		<xmp highlight=html>
+			<h1>My <span>Spatial</span> Website</h1>
+		</xmp>
+
+		<figure>
+			<img src="images/myspatialwebsite.jpg"
+				alt="A web page heading reading “My Spatial Website” where the word “Spatial” is raised off the page surface">
+		</figure>
+	</div>
 
 	Note: The 'z-index' property is unrelated to [=spatial positioning=],
 	it merely controls the stacking order at a given [=z-axis=] position.
@@ -76,6 +136,74 @@ Module interactions</h3>
 <h2 id="spatial-contexts">
 Establishing Spatial Contexts</h2>
 
+	The new 'spatial' property creates a <dfn>spatial container</dfn>:
+	a box that supports 3D layout for its descendants.
+	There are two types of spatial containers:
+
+	<dl>
+	<dt>''spatial: page''
+	<dd>
+		Creates a [=front spatial context=].
+		Descendant content can be raised off the page surface, toward the user.
+		Useful for card effects, raised buttons, layered UI that floats above the page.
+
+	<dt>''spatial: portal''
+	<dd>
+		In addition to creating a [=front spatial context=],
+		also creates a [=back spatial context=]:
+		an infinite, independent 3D world behind the page
+		connected through a “portal” that coincides with the element's border rectangle.
+		Good for product viewers, 3D scenes, and immersive content.
+	</dl>
+
+	<div style="display: grid; grid-template-columns: 1fr 1fr">
+		<figure>
+			<img style="height: 10em"
+				src="images/diagrams/0-page.svg"
+				alt="Isometric view of a web page with a region extending forward from its surface">
+			<figcaption><code>spatial: page</code> allows content to be raised in front of the page.</figcaption>
+		</figure>
+
+		<figure>
+			<img style="height: 10em"
+				src="images/diagrams/0-portal.svg"
+				alt="Isometric view of a web page with a hole cut through it, revealing a 3D space behind">
+			<figcaption><code>spatial: portal</code> opens a window into a 3D world behind the page.</figcaption>
+		</figure>
+	</div>
+
+	Content within a [=spatial container=] can participate
+	in spatial positioning ([[#position-spatial]])
+	and spatial transforms ([[#spatial-transforms]]);
+	it is otherwise laid out in 2D as usual.
+
+	<div class="example">
+		In this example,
+		the <code>.viewer</code> element cuts a window into its own 3D space.
+		The <code>&lt;h2></code> it contains is laid out in the [=normal flow=] within it,
+		but pushed 1cm into the portal.
+
+		<pre highlight=css>
+			.viewer {
+				spatial: portal;
+				width: 400px;
+				height: auto;
+			}
+			.viewer > h2 {
+				/* A regular H2 element */
+				position: relative;
+				inset-front: 1cm;
+			}
+		</pre>
+
+		<figure style="max-width: 300px;">
+			<img src="images/diagrams/1-h2.svg" alt="Isometric view of a portal with heading text on its surface and 3D space behind">
+			<figcaption>The <code>&lt;h2&gt;</code> has normal layout but it has been pushed below the portal surface.</figcaption>
+		</figure>
+
+		ISSUE: Add a teapot to demonstrate [=spatial absolute positioning=].
+	</div>
+
 <h3 id='portals'>
 Establishing Spatial Contexts and Portals: the 'spatial' property</h3>
 
@@ -89,7 +217,7 @@ Establishing Spatial Contexts and Portals: the 'spatial' property</h3>
 	Animation type: discrete
 	</pre>
 
-	The 'spatial' property establishes a <dfn>spatial container</dfn>,
+	The 'spatial' property establishes a [=spatial container=],
 	generating one or more [=spatial contexts=]
 	allowing 3-dimensional layout within the context.
 
@@ -156,17 +284,6 @@ Establishing Spatial Contexts and Portals: the 'spatial' property</h3>
 	(excepting content whose [=containing block=] would be an ancestor of this element,
 	such as [=fixed-positioned boxes=]).
 
-	<figure>
-		<div style="display: flex; gap: 1em; padding: 1em;">
-			<img style="max-height: 80vh; background: transparent;" src="images/diagrams/0-page.svg"   alt="a web page with a region extending forward from its surface">
-			<img style="max-height: 80vh; background: transparent;" src="images/diagrams/0-portal.svg" alt="a web page with a hole cut through it, revealing a 3D space behind">
-		</div>
-		<figcaption>Two diagrams depicting the available space
-			in front of a page (for ''spatial: page'' and ''spatial: portal'')
-			and behind the page (for ''spatial: portal'')
-		</figcaption>
-	</figure>
-
 <h4 id="portal-nesting">
 Nesting Portals</h4>
 
@@ -211,37 +328,45 @@ Spatial Contexts and the Spatial Layout Model</h3>
 	whether the page has focus,
 	etc.
 
+	The front of the [=spatial context=] (towards the user)
+	is considered to be the [=start=] side of the [=z-axis=].
+	(See [[css-writing-modes-4#abstract-box]].)
+
 <h4 id="spatial-context-front">
 The Front Spatial Context</h4>
 
 	The <dfn>front spatial context</dfn> of a [=spatial container=]
 	establishes a 3-dimensional coordinate system relative to the [=spatial container=] itself.
-	In the [=z-axis=],
-	the 3-dimensional box created by the [=spatial container=]’s [=border edges=],
-	[=portal plane=], and [=front limit plane=]
-	defines the <dfn>front spatial context volume</dfn>.
-
-	For [=absolute spatial positioning=],
-	the [=containing volume=] is the [=front spatial context volume=].
-	For [=relative spatial positioning=],
-	the [=containing volume=] is the [=front spatial context volume=]
-	flattened to coincide with the [=portal plane=].
-
-	The [=allowed volume=] of the [=front spatial context=] is
-	the [=page allowed volume=] clipped by the [=spatial container=]’s [=front limit plane=] in front,
-	clipped by the [=overflow clip edge=] on the sides (if 'overflow' clipping applies),
-	and in the case of a ''spatial: portal'' [=spatial container=],
-	extending infinitely into the [=back spatial context=] behind the [=portal=].
+	Its coordinate scale matches that of the [=spatial container=] itself.
 
 	<figure>
 		<img src="./images/FSC0001.png" style="max-width: 100%; height: auto; background: transparent;">
 		<figcaption>
 			An illustration of the front spatial context:
 			the model and text have been raised off the page.
-			The pencil model is shown at it's true size in CSS units.
+			The pencil model is sized in CSS units.
 			The grid layout has been kept and is usable.
 		 </figcaption>
 	</figure>
+
+	For [=absolute spatial positioning=]
+	(see [[#position-spatial-absolute]]),
+	the [=containing volume=] is the <dfn>front spatial context volume</dfn>,
+	the 3-dimensional box created by the [=spatial container=]’s [=border edges=],
+	[=portal plane=], and [=front limit plane=].
+	For [=relative spatial positioning=] (see [[#position-spatial-relative]]),
+	the [=containing volume=] is the [=front spatial context volume=]
+	flattened to coincide with the [=portal plane=].
+
+	The [=allowed volume=] of the [=front spatial context=] is
+	the [=page allowed volume=] clipped by the [=spatial container=]’s [=front limit plane=] in front,
+	clipped by the [=overflow clip edge=] on the sides (if 'overflow' clipping applies).
+	In the case of a ''spatial: portal'' [=spatial container=],
+	it extends infinitely into the [=back spatial context=] behind the [=portal=],
+	and otherwise is limited by the page's [=canvas=] plane.
+
+	ISSUE: Should there be a way for ''spatial: page'' to allow content
+	to push behind the canvas plane as well?
 
 <h4 id="spatial-context-back">
 The Back Spatial Context</h4>
@@ -251,8 +376,15 @@ The Back Spatial Context</h4>
 	Content positioned into this context effectively exists inside its own 3D “world”,
 	connected to the world of the page through the <dfn>portal</dfn> of the [=spatial container=],
 	which coincides with its [=border box=].
-	The [=allowed volume=] of the [=back spatial context=] is infinite and unlimited;
-	however it is not rendered except behind the [=portal plane=].
+
+	<figure>
+		<img src="./images/Back0001.png" style="max-width: 100%; height: auto; background: transparent;">
+		<figcaption>An illustration of the back spatial context, the entity-transform of the portal scales the chair model down to fit the portal.</figcaption>
+	</figure>
+
+	Note: The [=back spatial context=]'s coordinate system
+	and the relationship of its lengths to those in the page
+	are defined by the 'portal-stage' and 'portal-transform' properties (respectively).
 
 	This [=portal=] itself is opaque to the page:
 	through it, the user can only see the contents of the [=back spatial context=],
@@ -264,14 +396,10 @@ The Back Spatial Context</h4>
 	however all other [=background image layers=] are painted as usual on the [=portal plane=],
 	as if drawn on the “glass” of the [=portal=].
 
-	<figure>
-		<img src="./images/Back0001.png" style="max-width: 100%; height: auto; background: transparent;">
-		<figcaption>An illustration of the back spatial context, the entity-transform of the portal scales the chair model down to fit the portal.</figcaption>
-	</figure>
+	The [=allowed volume=] of the [=back spatial context=] is infinite and unlimited;
+	however its contents are not rendered except behind the [=portal plane=].
 
-	Note: The [=back spatial context=]'s coordinate system
-	and the relationship of its lengths to those in the page
-	are defined by the 'portal-stage' and 'portal-transform' properties (respectively).
+	ISSUE: Should there be a way for this content to be pulled forward through the portal?
 
 <h4 id="spatial-context-full">
 Full Portals: Connecting the Front and Back Spatial Contexts</h4>
@@ -302,7 +430,7 @@ Configuring the Back Spatial Context</h3>
 
 	The [=back spatial context=] can have an entity transform that differs from the page.
 	The 'portal-transform' and 'portal-action' properties control this this transform,
-	called the [=portal transform=].
+	called the <dfn>portal transform</dfn>.
 
 	The [=containing volume=] of the [=back spatial context=] defaults to containing its contents;
 	however it can be explicitly configured with the 'portal-stage' property.
@@ -329,6 +457,15 @@ Defining Stage: the 'portal-stage' property</h4>
 	The [=containing volume=] is only providing the [=world origin=] and
 	a reference container for ''portal-transform: auto'' and [=absolute spatial positioning=].
 
+	<figure>
+		<img src="images/diagrams/6-stage.svg" style="max-height: 80vh; background: transparent;" alt="Dimensioned diagram of a portal stage showing 10cm horizontal, 8cm vertical, 15cm back, and 2cm front extents">
+		<figcaption>
+			This diagram shows a portal set to <code>portal-stage: 10cm 8cm / 15cm 2cm;</code>
+			with its size in each dimension labelled.
+			The axes are coloured solid red (X, horizontal), double green (Y, vertical) and dashed blue (Z, depth).
+		</figcaption>
+	</figure>
+
 	Values have the following meanings:
 
 	<dl dfn-type=value dfn-for=portal-stage>
@@ -343,7 +480,14 @@ Defining Stage: the 'portal-stage' property</h4>
 			The stage expands from the [=world origin=] to contain
 			the contents of the [=back spatial context=] on the indicated side.
 
-			Note: This means that ''portal-stage: auto'' will always include the [=world origin=].
+			ISSUE: This means that ''portal-stage: auto'' will always include the [=world origin=].
+			Is that what we want?
+
+			Advisement: The combination of ''portal-stage: auto''
+			(which sizes the stage based on its contents)
+			and percentage 'inset' values
+			(which position the content based on the size of the stage)
+			can give weird results.
 	</dl>
 
 	Negative values
@@ -351,21 +495,7 @@ Defining Stage: the 'portal-stage' property</h4>
 	are clamped to &le; max(0, <var ignore>opposite side</var>)
 	in order to ensure a non-negative [=containing volume=].
 
-	Advisement: The combination of ''portal-stage: auto''
-	(which sizes the stage based on its contents)
-	and percentage 'inset' values
-	(which position the content based on the size of the stage)
-	can give weird results.
-
 	Note: This property is analogous to the 'object-view-box' property which applies to 2D objects.
-
-	<figure>
-		<img src="images/diagrams/6-stage.svg" style="max-height: 80vh; background: transparent;" alt="Dimensioned diagram of a portal stage showing 10cm horizontal, 8cm vertical, 15cm back, and 2cm front extents">
-		<figcaption>This diagram shows a portal set to <code>portal-stage: 10cm 8cm / 15cm 2cm;</code>
-		with its size in each dimension labelled.
-		The axes are coloured solid red (X, horizontal), double green (Y, vertical) and dashed blue (Z, depth).
-		</figcaption>
-	</figure>
 
 <h5 id="portal-stage-auto-volume">
 Calculating an Automatic Containing Volume</h5>
@@ -426,10 +556,18 @@ Transforming the Stage: the 'portal-transform' property</h4>
 	</pre>
 
 	This property transforms the [=back spatial context=],
-	i.e. it sets the <dfn>portal transform</dfn> (sometimes called the “entity transform”).
+	i.e. it sets the [=portal transform=] (sometimes called the “entity transform”).
 	Transforms are applied in order from first to last;
 	therefore transforms listed before ''portal-transform/auto'' affect the used value of ''portal-transform/auto'',
 	whereas transforms listed after it are applied after ''portal-transform/auto''-fitting.
+
+	<figure>
+		<img src="images/diagrams/7-card-auto.svg" style="max-height: 80vh; background: transparent;" alt="A product card rotated 45 degrees inside a portal; it has been moved back into the portal.">
+		<figcaption>This diagram shows a portal with its contents rotated by 45deg and then automatically scaled/translated to fit using <code>portal-transform: rotateY(45deg) auto;</code>.
+		</figcaption>
+	</figure>
+
+	Values have the following meanings:
 
 	<dl dfn-type=value dfn-for=portal-transform>
 		<dt><dfn>none</dfn>
@@ -450,6 +588,8 @@ Transforming the Stage: the 'portal-transform' property</h4>
 			and front aligns with the [=portal plane=].
 			If a <<transform-list>> is specified <em>before</em> ''portal-transform/auto'',
 			then it is applied to the [=containing volume=] prior to this calculation.
+
+			ISSUE: Integrate 'object-fit'/etc. to manage mismatched aspect ratios.
 
 		<dt><dfn><<transform-list>></dfn>
 		<dd>
@@ -558,6 +698,12 @@ Interacting with the Stage: the 'portal-action' property</h4>
 	ISSUE: Should we add an <css>any</css> keyword?
 	Should we add axis-specific ''orbit'' keywords?
 
+	<figure>
+		<img src="images/diagrams/9-viewer.svg" style="max-height: 80vh; background: transparent;" alt="A portal containing a 3D model with overlay instructions: Drag to rotate, Pinch to zoom">
+		<figcaption>With 'portal-action' enabled, the user can rotate and zoom the model, while the instructional text stays on the portal surface.
+		</figcaption>
+	</figure>
+
 	The transform matrix introduced by these user interactions
 	is applied after any transforms applied by 'portal-transform'.
 
@@ -567,12 +713,6 @@ Interacting with the Stage: the 'portal-action' property</h4>
 	can limit what sorts of gestures are propagated
 	from the element receiving the action
 	to the [=portal=].
-
-	<figure>
-		<img src="images/diagrams/9-viewer.svg" style="max-height: 80vh; background: transparent;" alt="A portal containing a 3D model with overlay instructions: Drag to rotate, Pinch to zoom">
-		<figcaption>With 'portal-action' enabled, the user can rotate and zoom the model, while the instructional text stays on the portal surface.
-		</figcaption>
-	</figure>
 
 <h3 id="front-limits">
 Front Limits: how far content can be raised on the page</h3>
@@ -621,6 +761,10 @@ Controlling the Front Limit: the 'front-limit' property</h4>
 	Its [=computed value=] is the specified length [=computed value|computed=]
 	and clamped by the distance from the [=portal plane=]
 	to the front plane of the [=page allowed volume=].
+
+	ISSUE: This computed value depends on layout.
+	Should it compute to max(length, page front limit) to avoid that,
+	and have the resolved value reflect layout instead?
 
 	Matching the 'front-limit' [=media query=],
 	the computed value for 'front-limit' from {{getComputedStyle()}}
@@ -734,9 +878,10 @@ Spatial Positioning</h2>
 	Within a [=containing volume=],
 	boxes can use <dfn lt="spatial positioning | spatially positioned">spatial positioning</dfn> to position themselves in 3D
 	within their [=spatial context=].
-
-	The front of the [=spatial context=] (towards the user)
-	is considered to be the [=start=] side of the [=z-axis=].
+	Positioned boxes can use the new 'inset-front' and 'inset-back' properties (see [[#front-back]])
+	to apply [=relative spatial positioning=] that shifts along the [=z-axis=];
+	or they can apply [=absolute spatial positioning=],
+	which allows positioning absolutely in all three axes within their [=containing volume=].
 
 <h3 id="position-spatial-relative">
 Relative Spatial Positioning</h3>
@@ -750,26 +895,47 @@ Relative Spatial Positioning</h3>
 	allowing the content to shift forward and backward with respect to the page canvas plane.
 
 	<div class="example">
-		Raising some text of the page by moving it 1cm from the back plane.
+		In this example,
+		when the user hovers over the card,
+		the thumbnail lifts 1cm off the page surface.
+		The card itself stays flat.
+
+		<figure style="max-width: 300px;">
+			<img src="images/diagrams/2-card.svg" alt="Isometric view of 3 product cards with the middle one has its image lifted forward from the page">
+			<figcaption>On hover, the thumbnail lifts off the page.</figcaption>
+		</figure>
 
 		<pre highlight="css">
-			h1 {
+			.tab {
 				spatial: page;
-				> span {
-					position: relative;
-					inset-back: 1cm;
-				}
+				front-limit: 0;
+				transition: front-limit 0.5s;
+			}
+			.tab.active {
+				front-limit: 2cm;
+			}
+			.card:is(:hover, :focus) > .thumbnail {
+				position: relative;
+				inset-back: 1cm;
 			}
 		</pre>
 
-		<pre highlight="html">
-			&lt;h1>&lt;span>My Website&lt;/span>&lt;/h1>
-		</pre>
+		<xmp highlight="html">
+			<div class="tab active">
+				<div class="card">
+					<img class="thumbnail" src="photo.jpg" alt="Photo">
+					<p>A raised card effect</p>
+				</div>
+			</div>
+		</xmp>
+
+		The 'front-limit' caps how far forward anything can go:
+		setting it to ''0'' on inactive tabs it keeps their content flat.
 	</div>
 
 	A [=positioned box=] that is contained by a [=spatial container=]
 	and whose 'inset-front' or 'inset-back' property is not ''inset-front/auto''
-	is [=spatially positioned=] and rendered using spatial compositing.
+	is [=spatially positioned=] and rendered using spatial compositing (see [[#spatial-colors]]).
 	The box is otherwise composited in 2D with its [=containing block=] as normal.
 
 	Note: [=Sticky positioning=] is considered a type of [=relative positioning=],
@@ -883,6 +1049,12 @@ Z-axis Insets: the 'inset-front' and 'inset-back' properties</h3>
 	</pre>
 
 	These 'inset' [=sub-properties=] control the [=z-axis=] in [=spatial positioning=].
+
+	ISSUE: An earlier draft used <css>forward</css> for 'inset-back' (whose positive values move objects forward)
+	and <css>backward</css> for 'inset-front' (whose positive values move objects backward).
+	The current naming scheme was chosen to align more closely with the standard 'inset' properties
+	(whose positive values move objects away from the named edge).
+	Which is easiest to understand?
 
 	Values have the following meanings:
 
@@ -1254,11 +1426,14 @@ Anchoring Across Spatial Contexts</h3>
 <h2 id="spatial-transforms">
 Spatial Transforms</h2>
 
+	For more complex effects such as rotations or scaling,
+	<a href="https://www.w3.org/TR/css-transforms-2/">3D CSS Transforms</a>
+	can be used alongside [[#position-spatial|spatial positioning]].
 	Transforms applied to [=spatially positioned=] objects--
 	whether direct children of the [=spatial container=] or not--
 	inherently participate in the [=3D rendering context=]
 	of the [=spatial context=] into which they are positioned.
-	''transform-style: preserve-3d'' can be used to extend this [=3D rendering context=]
+	And ''transform-style: preserve-3d'' can be used to extend this [=3D rendering context=]
 	further to nested elements that are not themselves [=spatially positioned=].
 
 	Because it uses the actual perspective of the user,
@@ -1268,13 +1443,43 @@ Spatial Transforms</h2>
 	ISSUE: We could also replace the ''perspective()'' function with the identity transform;
 	or we can let it do whatever weird thing it ends up doing once it's converted to a matrix anyway.
 
-	Note: Transforms that do not use ''transform-style/preserve-3d'' are flattened as usual.
+	<div class="example">
+		<pre highlight=css>
+			.fan {
+				spatial: portal;
+			}
+			.fan > .card {
+				position: relative;
+				inset-back: calc(sibling-index() * 2.5mm);
+				rotate: 0 15deg calc(sibling-index() * 45deg / sibling-count());
+				transform-origin: bottom left;
+			}
+		</pre>
+		<xmp highlight=html>
+			<section class="fan">
+				<article class="card">A</article>
+				<article class="card">B</article>
+				<article class="card">C</article>
+			</section>
+		</xmp>
 
-	<figure>
-		<img src="images/diagrams/4-stacked-cards.svg" style="max-height: 80vh; background: transparent;" alt="Three cards labeled A, B, and C fanned out at increasing depths and rotations">
-		<figcaption>Cards A, B, and C are each offset in depth using an inset property and rotated within the same [=3D rendering context=] using 'transform', creating a fan effect.
-		</figcaption>
-	</figure>
+		<figure>
+			<img src="images/diagrams/4-stacked-cards.svg" style="max-height: 80vh; background: transparent;" alt="Three cards labeled A, B, and C fanned out at increasing depths and rotations">
+			<figcaption>Cards A, B, and C are each offset in depth using an inset property and rotated within the same [=3D rendering context=] using 'transform', creating a fan effect.
+			</figcaption>
+		</figure>
+
+		In this example,
+		the three cards are stacked at real 3D positions inside the portal,
+		and because they are each spatially positioned,
+		the applied rotation also moves them in 3D.
+		The example uses 'inset-back' for moving the elements in the [=z-axis=],
+		rather than a ''translateZ()'' in the 'transform' property,
+		to take advantage the way 'inset-back' and 'inset-front'
+		can adapt to the available space.
+	</div>
+
+	Note: Transforms that do not use ''transform-style/preserve-3d'' are flattened as usual.
 
 	ISSUE(14901): Outside of a spatial context,
 	a number of properties (like 'opacity' and 'overflow')
