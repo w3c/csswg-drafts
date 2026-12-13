@@ -2,10 +2,10 @@
 
 ## Authors:
 
-- [Chris Lilley] (W3C)
-
+- Chris Lilley (W3C)
 
 ## Participate
+
 - [Issue tracker](https://github.com/w3c/csswg-drafts/issues?q=is%3Aissue+state%3Aopen+label%3Acss-color-4+sort%3Aupdated-desc)
 
 ## Table of Contents [if the explainer is longer than one printed page]
@@ -17,23 +17,118 @@
 
 ## Introduction
 
-[The "executive summary" or "abstract".
-Explain in a few sentences what the goals of the project are,
-and a brief overview of how the solution works.
-This should be no more than 1-2 paragraphs.]
+CSS Color 4 expands the Web platform beyond sRGB,
+and defines color space conversion, color interpolation, and gamut mapping.
+This specification is now the normative reference for color
+in other CSS specifications, and also in the HTML LS.
+It is very widely implemented, and is moving towards W3C Recommendation.
 
-## User-Facing Problem
+This explainer focuses on **changes** since the previous (2020) TAG reviews: [#488](https://github.com/w3ctag/design-reviews/issues/488) and [#315](https://github.com/w3ctag/design-reviews/issues/315).
 
-[What is the **end-user need** which this project aims to address?]
+## User-Facing Problems
+
+### sRGB-only
+
+CSS content creators were restricted to the **narrow-gamut sRGB** color space from 1998;
+many everyday colors are outside this gamut and could not be used on the Web.
+Meanwhile, since around 2015, wide-gamut displays have become commonplace,
+and native apps are able to use all displayable colors.
+Several wider-gamut colorspaces have found industry adoption,
+but CSS did not support them.
+
+In the image below, the sRGB gamut (the range of colors that can be represented) is the smallest, innermost shape while the outer two
+are common wide-gamut spaces - [Display P3](https://www.w3.org/TR/css-color-4/#predefined-display-p3), and [ITU Rec.BT 2020](https://www.w3.org/TR/css-color-4/#predefined-rec2020).
+(Both of these are supported in CSS Color 4).
+The Display P3 gamut is approximately **50% larger** than that of sRGB, and Rec.BT 2020 is even larger.
+
+[^chroma]: aka chroma or saturation
+
+<figure>
+
+![Three color gamuts, in Oklab color space](./images/sRGB-DisplayP3-rec2020-in-Oklab.png)
+
+<figcaption>
+
+**Interpreting the diagram:** Neutral grays, black and white are in the center of the diagram,
+and colorfulness[^chroma] is the distance from this neutral axis.
+Hue is the 0° - 360° angle around that neutral axis.    
+</figcaption>
+
+</figure>
+
+### Generating or adjusting colors
+
+CSS lacked color manipulation functions,
+so authors were forced to use server-side preprocessors
+which often used the HSL colorspace.
+This has well-known usability problems, and is not perceptually uniform.
+In consequence, programatically generated color palettes
+often required hand correction before being usable in production.
+
+In the diagram below, the starting and end colors are the same in both rows.
+The top row interpolates in HSL;
+the patches do not have a uniform visual lightness,
+and the hues do not look evenly spaced.
+The bottom row interpolates in [Oklch](https://www.w3.org/TR/css-color-4/#ok-lab) (which [CSS Color 4 supports](https://www.w3.org/TR/css-color-4/#specifying-oklab-oklch));
+the lightness is uniform as is the hue spacing.
+ΔEOK2, [defined in CSS Color 4](https://www.w3.org/TR/css-color-4/#color-difference-OK2), is a measure of visual color difference.
+
+![Interpolation in HSL and in Oklch](./images/hsl-vs-oklch-interpolation.svg)
+
+### Low quality color interpolation
+
+The Web platform interpolated colors (for example, in gradients)
+directly in the gamma-encoded sRGB space.
+As this is not perceptually uniform,
+the resulting colors deviated from the expected hue and were typically too dark.
+Interpolating in an industry-standard colorspace like CIE Lab
+fixes that, but introduces noticeable and undesirable hue shifts.
+Interpolating in the fairly recent Oklab colorspace (supported in CSS Color 4)
+fixes all these problems.
+
+The image below, [taken from CSS Images 4](https://drafts.csswg.org/css-images-4/#ex-colorspaces-blue-white), shows the same linear gradient in CIE Lab (purple), sRGB (too dark) and Oklab (correct).
+
+![white to blue gradients interpolating in three color spaces](./images/rectangular-fff-01e.png)
+
+### Gamut mapping
+
+Generating and manipulating colors in wide gamut spaces
+often produces colors which are **too colorful** to be displayed on a given screen
+(outside the screen gamut).
+This problem has been widely studied in the color science literature
+(for an overview, consult [Ján Morovič, _Color Gamut Mapping_, Wiley,
+2008](https://onlinelibrary.wiley.com/doi/pdf/10.1002/9780470758922.fmatter))
+and is generally solved by producing a similar color of the exact same hue and lightness,
+but with less chroma (colorfulness).
+The Web platform did not provide this feature,
+which is however common in print environments and in native applications.
+
+The image below shows, on the top row, ten color swatches,
+all inside sRGB gamut,
+evenly spaced around the hue circle in Oklch.
+Out of gamut colors were generated
+by multiplying chroma (colorfulness) by three.
+The second row gamut maps these back inside sRGB;
+lightness and hue remain constant
+while the chroma for each swatch is the largest that will fit for that hue and lightness.
+The third row simply clips the sRGB values,
+producing undesirable hue shifts and changing the lightness.
+
+![gamut mapping vs. clipping](./images/gamut-mapping.svg)
+
+Gamut mapping uses the [Ray Trace algorithm](https://www.w3.org/TR/css-color-4/#GMA-Raytrace) from CSS Color 4.
 
 ### Goals [or Motivating Use Cases, or Scenarios]
 
-- [A bulleted list of goals can help with comparing proposed solutions.]
+- Solve all of the user-facing problems
+- Provide a single, clearly defined sorce of terms, grammars, 
+    and algorithms for reference in other CSS and non-CSS specifications
 
 ### Non-goals
 
-[If there are "adjacent" goals which may appear to be in scope but aren't,
-enumerate them here. This section may be fleshed out as your design progresses and you encounter necessary technical and other trade-offs.]
+High Dynamic Range (HDR) colors are out of scope for this specification,
+as that area of color science is less mature and changing rapidly.
+(A separate specification, CSS Color HDR, is starting to address that aspect).
 
 ## User research
 
@@ -132,9 +227,9 @@ that have been taken into account during the design process.]
 
 ## Stakeholder Feedback / Opposition
 
-[Implementors and other stakeholders may already have publicly stated positions on this work. If you can, list them here with links to evidence as appropriate.]
-
 [Widely implemented in browsers](https://wpt.fyi/results/css/css-color?label=master&product=chrome%5Bexperimental%5D&product=edge%5Bexperimental%5D&product=firefox%5Bexperimental%5D&product=safari%5Bexperimental%5D&product=ladybird&product=servo) in Chrome, Edge, Firefox, Safari, Ladybird and Servo.
+
+_(Those WPT also cover CSS Color 5)_
 
 <!-- - [Implementor A] : Positive
 - [Stakeholder B] : No signals
