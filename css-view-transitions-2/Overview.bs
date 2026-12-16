@@ -631,14 +631,9 @@ Note: An <code>element.startViewTransition()</code> call does not update
 			Otherwise, if |callbackOptions| is a {{StartViewTransitionOptions}}, then set |viewTransition|'s [=update callback=]
 			to |callbackOptions|'s {{StartViewTransitionOptions/update}}.
 
-		1. If [=this=]'s [=principal box=] is [=element-not-rendered|not rendered=],
-			or is an <a spec="css-display-3">internal table box</a> other than ''display/table-cell'',
-			or is an <a spec="css-display-3">internal ruby box</a>
-			or a <a spec="css-display-3" lt="atomic inline">non-atomic</a> <a spec="css-display-3">inline-level</a> box,
+		1. If [=this=] does not [=qualify to be a view transition scope=],
 			then [=skip the view transition|skip=] |viewTransition| with an "{{InvalidStateError}}" {{DOMException}},
 			and return |viewTransition|.
-
-			Note: This ensures that [=this=] has a [=principal box=] and qualifies for [=layout containment=].
 
 		1. If [=this=] is not the [=/root element|document root element=],
 			force [=this=] to have both [=layout containment=] and [=view transition scoping=] for the duration of the transition.
@@ -782,6 +777,7 @@ the active view transition of an element is exposed to script via a property on 
 			1. "`pending-capture`".
 			1. "`update-callback-called`".
 			1. "`animating`".
+			1. "`pending-done`".
 			1. "`done`".
 
 			Note: For the most part, a developer using this API does not need to worry about the different phases, since they progress automatically.
@@ -818,6 +814,10 @@ the active view transition of an element is exposed to script via a property on 
 			Note: This is used to detect changes in the [=snapshot containing block size=],
 			which causes the transition to [=skip the view transition|skip=].
 			[Discussion of this behavior](https://github.com/w3c/csswg-drafts/issues/8045).
+
+		: <dfn>captured root inner size</dfn>
+		:: a [=tuple=] of two <<length>> values (width and height), or null.
+			Initially null.
 
 		: <dfn>active types</dfn>
 		:: A {{ViewTransitionTypeSet}}, initially a new {{ViewTransitionTypeSet}} in [=this's=] [=relevant Realm=].
@@ -1018,8 +1018,11 @@ the active view transition of an element is exposed to script via a property on 
 				```
 			</div>
 
-			Note: Starting a transition implies that [=this=] element has ''view-transition-scope: all''
-			for the duration of the transition.
+			Note: While an element has a non-null [=element/active view transition=],
+			it automatically applies [=view transition scoping=]
+			(behaving as if it had ''view-transition-scope: all'',
+			without modifying the [=computed value=] of 'view-transition-scope'
+			and regardless of author styles).
 
 			<div class=example>
 				```html
@@ -1039,11 +1042,11 @@ the active view transition of an element is exposed to script via a property on 
 
 				<script>
 				...
-				b.startViewTransition(); // Will discover "b" and "d" view-transition-names
+				b.startViewTransition(); // Will discover "b" and "c" view-transition-names
 
 				// While b's transition is active and running, the following will only discover
-				// "a" and "d" view transition names, since b has a forced view-transition-scope: all.
-				b.startViewTransition()
+				// "a" and "d" view transition names, since b has forced view transition scoping.
+				a.startViewTransition();
 				...
 				</script>
 				```
@@ -1191,9 +1194,29 @@ and by applying ''view-transition-group'' to the internal element referencing th
 	than the rest of the document.)
 
 	In order to host a [=scoped view transition=],
-	an element must qualify for [=layout containment=],
-	which will be applied automatically,
+	an element must [=qualify to be a view transition scope=],
+	which ensures it qualifies for [=layout containment=]
+	(which will be applied automatically),
 	so its painted output can be captured as an atomic unit.
+	Additionally, while rendering is suppressed between capturing the old state
+	and completing the [=ViewTransition/update callback=],
+	the [=used value|used values=] of 'contain' and 'contain-intrinsic-size' on the
+	[=ViewTransition/root element=] of a [=scoped view transition=]
+	are adjusted to turn on [=size containment=] with an [=explicit intrinsic inner size=]
+	equal to the inner dimensions of its [=principal box=] at capture time,
+	preventing intermediate DOM updates from changing its layout size.
+
+	An {{Element}} |element| <dfn export lt="qualify to be a view transition scope|qualifies to be a view transition scope">qualifies to be a view transition scope</dfn>
+	if all of the following are true:
+
+	* |element| is [=/connected=];
+	* |element| has a [=principal box=];
+	* no [=flat tree=] ancestor of |element| [=skips its contents=];
+	* |element|'s [=principal box=] is not an <a spec="css-display-3">internal table box</a> other than ''display/table-cell'';
+	* |element|'s [=principal box=] is not an <a spec="css-display-3">internal ruby box</a>;
+	* |element|'s [=principal box=] is not a <a spec="css-display-3" lt="atomic inline">non-atomic</a> <a spec="css-display-3">inline-level</a> box.
+
+	Note: This ensures that |element| is connected, rendered, not skipped by an ancestor, has a [=principal box=], and qualifies for [=layout containment=].
 
 	[=View transitions=] whose [=ViewTransition/root element=] is the [=document element=]
 	are <em>not</em> [=scoped view transitions=].
@@ -1250,6 +1273,9 @@ and by applying ''view-transition-group'' to the internal element referencing th
 	All of the [=view transition pseudo-elements=] are selected
 	from their [=ultimate originating element=],
 	the {{ViewTransition}}'s [=ViewTransition/root element=].
+	For the purposes of {{Window/getComputedStyle()}},
+	if a [=view transition pseudo-elements|view transition pseudo-element=] does not exist,
+	it is treated as inheriting from its [=ultimate originating element=].
 
 	The [=view transition tree=] is not exposed to the accessibility tree.
 
@@ -1557,6 +1583,16 @@ with some behaviors that are different from ordinary children:
 * If the [=ViewTransition/root element=] clips its [=overflow=], the
 	''::view-transition'' pseudo-element is exempted from that clip.
 
+While an element's [=element/active view transition=] is a [=scoped view transition=]
+whose [=ViewTransition/captured root inner size=] is not null:
+
+* The [=used value=] of the 'contain' property on the element is changed
+	so as to turn on [=size containment=].
+
+* The [=used value|used values=] of 'contain-intrinsic-width' and 'contain-intrinsic-height'
+	on the element are the width and height of the [=ViewTransition/captured root inner size=],
+	respectively.
+
 
 # User Agent Stylesheet # {#ua-styles}
 
@@ -1566,6 +1602,10 @@ with some behaviors that are different from ordinary children:
 	```css
 	:root {
 		view-transition-name: root;
+	}
+
+	:not(:root):active-view-transition {
+		view-transition-group: contain;
 	}
 
 	::view-transition {
@@ -2057,11 +2097,12 @@ document.startViewTransition({update: updateTheDOMSomehow});
 ## Selecting based on the active view transition ## {#pseudo-classes-for-selective-vt}
 ### The '':active-view-transition'' pseudo-class ### {#the-active-view-transition-pseudo}
 
-The <dfn id='active-view-transition-pseudo'>:active-view-transition</dfn> pseudo-class applies to the root element of the document, if it has an [=active view transition=].
+The <dfn id='active-view-transition-pseudo'>:active-view-transition</dfn> pseudo-class applies to an element if it has an active [=view transition=].
 
 The [=specificity=] of an '':active-view-transition'' is one pseudo-class selector.
 
-An '':active-view-transition'' pseudo-class matches the [=document element=] when its [=node document=] has an non-null [=active view transition=].
+An '':active-view-transition'' pseudo-class matches an [=/element=] when its [=element/active view transition=] is not null,
+or when it is the [=document element=] and its [=node document=] has a non-null [=document/active view transition=].
 
 ### The '':active-view-transition-type()'' pseudo-class ### {#the-active-view-transition-type-pseudo}
 
@@ -2069,13 +2110,13 @@ The <dfn id="active-view-transition-type-pseudo">:active-view-transition-type()<
 It has the following syntax definition:
 
 <pre class=prod>
-	:active-view-transition-type(<<custom-ident>>#)
+	:active-view-transition-type(<<view-transition-type>>#)
 </pre>
 
 The [=specificity=] of an '':active-view-transition-type()'' is one pseudo-class selector.
 
 An '':active-view-transition-type()'' pseudo-class matches the [=document element=] when its [=node document=] has an non-null [=active view transition=],
-whose [=ViewTransition/active types=]'s [=set entries=] [=set/contains=] at least one of the <<custom-ident>> arguments.
+whose [=ViewTransition/active types=]'s [=set entries=] [=set/contains=] at least one of the <<view-transition-type>> arguments.
 
 
 ## Activating the transition type for cross-document view transitions ## {#types-cross-doc}
@@ -2409,6 +2450,10 @@ A 'view-transition-name' generated by <css>auto</css> or <css>match-element</css
 		: <dfn for="captured element">old border width</dfn>
 		:: 'border-width' [=used value=] (top, right, bottom and left pixel values) or null, initially null.
 
+		: <dfn for="captured element">clips overflow x</dfn>
+		: <dfn for="captured element">clips overflow y</dfn>
+		:: A boolean, initially false.
+
 		: <dfn for="captured element">duplicate</dfn>
 		:: A boolean, initiallly false.
 	</dl>
@@ -2429,6 +2474,9 @@ A 'view-transition-name' generated by <css>auto</css> or <css>match-element</css
 		:: A {{CSSStyleRule}} or null. Initially null.
 
 		: <dfn>image animation name rule</dfn>
+		:: A {{CSSStyleRule}} or null. Initially null.
+
+		: <dfn>group children overflow rule</dfn>
 		:: A {{CSSStyleRule}} or null. Initially null.
 	</dl>
 
@@ -2460,11 +2508,11 @@ It has the following [=struct/items=]:
 		1. If |document|'s [=document/active view transition=] is not null,
 			[=list/append=] |document|'s [=document/active view transition=] to |transitions|.
 
-		1. [=list/For each=] |element| in |document|'s [=flat tree=],
-			in [=tree order=]:
+		1. [=list/For each=] |element| with a [=node document=] equal to |document|
+			whose [=element/active view transition=] is not null,
+			in [=tree order=] (with disconnected elements following connected ones):
 
-			1. If |element|'s [=element/active view transition=] is not null
-				and |transitions| does not [=list/contain=] |element|'s [=element/active view transition=],
+			1. If |transitions| does not [=list/contain=] |element|'s [=element/active view transition=],
 				then [=list/append=] |element|'s [=element/active view transition=] to |transitions|.
 
 		1. [=list/For each=] |transition| of |transitions|:
@@ -2519,10 +2567,19 @@ It has the following [=struct/items=]:
 
 			Note: this ensures that any changes to the DOM scheduled by other skipped transitions are done before the old state for this transition is captured.
 
+		1. If |transition|'s [=ViewTransition/root element=] does not [=qualify to be a view transition scope=],
+			then [=skip the view transition=] for |transition| with an "{{InvalidStateError}}" {{DOMException}} in |transition|'s [=relevant Realm=],
+			and return.
+
 		1. [=Capture the old state=] for |transition|.
 
 			If failure is returned, then [=skip the view transition=] for |transition| with an "{{InvalidStateError}}" {{DOMException}} in |transition|'s [=relevant Realm=],
 			and return.
+
+		1. If |transition| is a [=scoped view transition=]
+			and |transition|'s [=ViewTransition/root element=] has a [=principal box=],
+			set |transition|'s [=ViewTransition/captured root inner size=]
+			to the current inner dimensions (width and height) of |transition|'s [=ViewTransition/root element=]'s [=principal box=].
 
 		1. Set |document|'s [=document/rendering suppression for view transitions=] to true.
 
@@ -2551,6 +2608,12 @@ It has the following [=struct/items=]:
 			Note: This happens if |transition| was [=skip the view transition|skipped=] before this point.
 
 		1. Set |transition|'s [=relevant global object's=] [=associated document=]'s [=document/rendering suppression for view transitions=] to false.
+
+		1. Set |transition|'s [=ViewTransition/captured root inner size=] to null.
+
+		1. If |transition|'s [=ViewTransition/root element=] does not [=qualify to be a view transition scope=],
+			then [=skip the view transition|skip=] |transition| with an "{{InvalidStateError}}" {{DOMException}} in |transition|'s [=relevant Realm=],
+			and return.
 
 		1. If |transition|'s [=ViewTransition/initial snapshot containing block size=] is not equal to the [=snapshot containing block size=],
 			then [=skip the view transition|skip=] |transition| with an "{{InvalidStateError}}" {{DOMException}} in |transition|'s [=relevant Realm=],
@@ -2614,7 +2677,8 @@ It has the following [=struct/items=]:
 
 			1. If any [=flat tree=] [=inclusive ancestor=] of this |element|,
 				up to but not including |transition|'s [=ViewTransition/root element=],
-				has ''view-transition-scope: all'',
+				has [=view transition scoping=]
+				(either via ''view-transition-scope: all'' or by having a non-null [=element/active view transition=]),
 				[=continue=].
 
 			1. If |element| has more than one [=box fragment=], then [=continue=].
@@ -2706,7 +2770,8 @@ It has the following [=struct/items=]:
 
 			1. If any [=flat tree=] [=inclusive ancestor=] of this |element|,
 				up to but not including |transition|'s [=ViewTransition/root element=],
-				has ''view-transition-scope: all'',
+				has [=view transition scoping=]
+				(either via ''view-transition-scope: all'' or by having a non-null [=element/active view transition=]),
 				[=continue=].
 
 			1. Let |transitionName| be |element|'s [=scoped view transition name=] given |transition|.
@@ -3118,6 +3183,20 @@ To resolve the <dfn>used group name</dfn> of an {{Element}} |element|, perform t
 		* A string (from ''view-transition-group/<custom-ident>''): |group| if the element has a [=flat tree=] [=tree/ancestor=] whose [=scoped view transition name=] given |transition| is |group| and participates in |transition|; Otherwise |containingGroupName|.
 </div>
 
+#### Record scoped root overflow clipping #### {#vt-group-record-root-clip}
+
+<div algorithm="record scoped root overflow clipping">
+To <dfn>record scoped root overflow clipping</dfn> given a [=captured element=] |capturedElement|, a {{ViewTransition}} |transition|, and an [=element=] |element|:
+
+	1. If |transition| is not a [=scoped view transition=] or |element| is not |transition|'s [=ViewTransition/root element=], return.
+
+	1. If |element| clips its overflow in the x axis (i.e. its [=used value=] of 'overflow-x' is not ''overflow-x/visible'', or it has [=paint containment=]),
+		set |capturedElement|'s [=captured element/clips overflow x=] to true.
+
+	1. If |element| clips its overflow in the y axis (i.e. its [=used value=] of 'overflow-y' is not ''overflow-y/visible'', or it has [=paint containment=]),
+		set |capturedElement|'s [=captured element/clips overflow y=] to true.
+</div>
+
 #### Compute the old 'view-transition-group' #### {#vt-group-capture-old}
 
 <div algorithm="additional old capture steps (group)">
@@ -3126,6 +3205,8 @@ When  [[css-view-transitions-1#capture-old-state-algorithm|capturing the old sta
 	1. Set |capturedElement|'s [=captured element/containing group name=] to |element|'s [=used group name=] given |transition|.
 
 	1. Set |capturedElement|'s [=captured element/old border width=] to |element|'s [=used value|used=] 'border-width'.
+
+	1. [=Record scoped root overflow clipping=] given |capturedElement|, |transition|, and |element|.
 </div>
 
 #### Compute the new 'view-transition-group' #### {#vt-group-capture-new}
@@ -3134,6 +3215,8 @@ When  [[css-view-transitions-1#capture-old-state-algorithm|capturing the old sta
 When [[css-view-transitions-1#capture-new-state-algorithm|capturing the new state for an element]], perform the following steps given a [=captured element=] |capturedElement| a {{ViewTransition}} |transition|, and an [=element=] |element|:
 
 	1. Set |capturedElement|'s [=captured element/containing group name=] to |element|'s [=used group name=] given |transition|.
+
+	1. [=Record scoped root overflow clipping=] given |capturedElement|, |transition|, and |element|.
 </div>
 
 #### Reparent a ''::view-transition-group()'' to its specified containing group #### {#vt-group-reparent}
@@ -3153,8 +3236,27 @@ When [[css-view-transitions-1#setup-transition-pseudo-elements-algorithm|setting
 	1. Let |childrenContainerGroup| be the ''::view-transition-group-children()'' whose [=view transition name=] is set to |containingGroupName|.
 
 	1. If |childrenContainerGroup| does not exist:
-		Generate it and append to the ''::view-transition-group()'',
-		whose [=view transition name=] is set to |containingGroupName|.
+
+		1. Generate it and append to the ''::view-transition-group()'',
+			whose [=view transition name=] is set to |containingGroupName|.
+
+		1. If |transition| is a [=scoped view transition=],
+			|groupContainerElement| corresponds to |transition|'s [=ViewTransition/root element=],
+			and either |groupContainerElement|'s [=captured element/clips overflow x=]
+			or [=captured element/clips overflow y=] is true:
+
+			1. Let |document| be |transition|'s [=relevant global object's=] [=associated document=].
+
+			1. Set |groupContainerElement|'s [=captured element/group children overflow rule=] to a new {{CSSStyleRule}}
+				selecting <code>::view-transition-group-children(<var>containingGroupName</var>)</code>
+				[=originating element|originating=] from |transition|'s [=ViewTransition/root element=],
+				with declaration ''overflow-x: clip'' if |groupContainerElement|'s [=captured element/clips overflow x=] is true,
+				and declaration ''overflow-y: clip'' if |groupContainerElement|'s [=captured element/clips overflow y=] is true,
+				and append it to |document|'s [=document/dynamic view transition style sheet=].
+
+			Issue: Classic (non-overlay) scrollbars on the scope element change the clipping area
+			compared to the border box of ''::view-transition-group-children()'',
+			so nested groups may paint over classic scrollbars until 'scrollbar-gutter' is taken into account.
 
 	1. Append |group| to |childrenContainerGroup|.
 
@@ -3271,6 +3373,8 @@ To <dfn>adjust nested view transition group transform</dfn> given a |transform| 
 			then [=schedule the update callback=] for |transition|.
 
 		1. Set [=document/rendering suppression for view transitions=] to false.
+
+		1. Set |transition|'s [=ViewTransition/captured root inner size=] to null.
 
 		1. If |transition|'s [=ViewTransition/root element=]'s [=element/active view transition=] is |transition|
 			or |document|'s [=document/active view transition=] is |transition|,
@@ -3405,7 +3509,7 @@ To <dfn>adjust nested view transition group transform</dfn> given a |transform| 
 	<div algorithm="delay finish for promise">
 		To <dfn>delay finish for promise</dfn>, given a {{ViewTransition}} |transition| and promise |p|:
 
-		1. If |transition|'s [=ViewTransition/phase=] is "`done`", abort the remainder of the steps and return.
+		1. If |transition|'s [=ViewTransition/phase=] is "`done`" or "`pending-done`", abort the remainder of the steps and return.
 
 		1. If |p| is settled, abort the remainder of the steps and return.
 
@@ -3425,6 +3529,10 @@ To <dfn>adjust nested view transition group transform</dfn> given a |transform| 
 
 		1. Let |document| be |transition|'s [=relevant global object's=] [=associated document=].
 
+		1. If |transition|'s [=ViewTransition/root element=] does not [=qualify to be a view transition scope=],
+			then [=skip the view transition=] for |transition| with an "{{InvalidStateError}}" {{DOMException}} in |transition|'s [=relevant Realm=],
+			and return.
+
 		1. Let |hasActiveAnimations| be a boolean, initially false.
 
 		1. [=list/For each=] |element| of the [=tree/inclusive descendants=] of the ''::view-transition'' [=pseudo-element=] on |transition|'s [=ViewTransition/root element=]:
@@ -3436,13 +3544,20 @@ To <dfn>adjust nested view transition group transform</dfn> given a |transform| 
 
 				- |document|'s [=pending animation event queue=] has any events associated with |animation|.
 
-		1. If |hasActiveAnimations| is false and |transition|'s [=ViewTransition/wait until promise count=] is 0:
+		1. If |hasActiveAnimations| is false, |transition|'s [=ViewTransition/wait until promise count=] is 0, and |transition|'s [=ViewTransition/phase=] is "`animating`":
 
-			1. Set |transition|'s [=ViewTransition/phase=] to "`done`".
+			1. Set |transition|'s [=ViewTransition/phase=] to "`pending-done`".
 
-			1. [=Clear view transition=] |transition|.
+			1. [=Queue a global task=] on the [=DOM manipulation task source=],
+				given |transition|'s [=relevant global object=],
+				to perform the following steps:
+					1. If |transition|'s [=ViewTransition/phase=] is not "`pending-done`", then return.
 
-			1. [=Resolve=] |transition|'s [=ViewTransition/finished promise=].
+					1. Set |transition|'s [=ViewTransition/phase=] to "`done`".
+
+					1. [=Clear view transition|clear=] |transition|.
+
+					1. [=Resolve=] |transition|'s [=ViewTransition/finished promise=].
 
 			1. Return.
 
