@@ -266,8 +266,10 @@ spec:css2; type:dfn; text:viewport
 	the API is not responsible for queuing or otherwise scheduling DOM changes
 	beyond any scheduling needed for the transition itself.
 	Some asynchronous DOM changes can happen concurrently (e.g if they're happening within independent components),
-	whereas others need to queue, or abort an earlier change. The callback execution order is only specified for
-	callbacks that result from view transitions on the same root element, or on elements related by DOM ancestors.
+	whereas others need to queue, or abort an earlier change.
+	When multiple [=view transitions=] are started, their [=ViewTransition/update callbacks=] are invoked
+	in the order in which their corresponding {{ViewTransition}} objects were created
+	(though asynchronous callbacks may still interleave once invoked).
 	In general, the scheduling order is best left to a feature or framework that has a more holistic view of the application.
 
 ## Rendering Model ## {#rendering-model}
@@ -2507,17 +2509,14 @@ It has the following [=struct/items=]:
 
 		To <dfn>perform pending transition operations</dfn> given a {{Document}} |document|, perform the following steps:
 
-		1. Let |transitions| be a new [=/list=].
+		1. [=Flush the update callback queue=] given |document|.
 
-		1. If |document|'s [=document/active view transition=] is not null,
-			[=list/append=] |document|'s [=document/active view transition=] to |transitions|.
+			Note: this ensures that any changes to the DOM scheduled by previously skipped transitions are done before the old state for pending transitions is captured.
 
-		1. [=list/For each=] |element| with a [=node document=] equal to |document|
-			whose [=element/active view transition=] is not null,
-			in [=tree order=] (with disconnected elements following connected ones):
-
-			1. If |transitions| does not [=list/contain=] |element|'s [=element/active view transition=],
-				then [=list/append=] |element|'s [=element/active view transition=] to |transitions|.
+		1. Let |transitions| be a new [=/list=] containing |document|'s [=document/active view transition=] (if not null)
+			and the non-null [=element/active view transition=] of every [=/element=] with a [=node document=] equal to |document|,
+			without duplicates,
+			ordered by when each {{ViewTransition}} was created.
 
 		1. [=list/For each=] |transition| of |transitions|:
 
@@ -2566,10 +2565,6 @@ It has the following [=struct/items=]:
 		then captures the new state of the document.
 
 		1. Let |document| be |transition|'s [=relevant global object's=] [=associated document=].
-
-		1. [=Flush the update callback queue=].
-
-			Note: this ensures that any changes to the DOM scheduled by other skipped transitions are done before the old state for this transition is captured.
 
 		1. If |transition|'s [=ViewTransition/root element=] does not [=qualify to be a view transition scope=],
 			then [=skip the view transition=] for |transition| with an "{{InvalidStateError}}" {{DOMException}} in |transition|'s [=relevant Realm=],
@@ -3357,9 +3352,12 @@ To <dfn>adjust nested view transition group transform</dfn> given a |transform| 
 	</div>
 	<div algorithm>
 		To <dfn>flush the update callback queue</dfn> given a {{Document}} |document|:
-			1. [=list/For each=] |transition| in |document|'s [=update callback queue=], [=call the update callback=] given |transition|.
+			1. Let |queue| be |document|'s [=update callback queue=],
+				ordered by when each {{ViewTransition}} was created.
 
 			1. Set |document|'s [=update callback queue=] to an empty list.
+
+			1. [=list/For each=] |transition| in |queue|, [=call the update callback=] given |transition|.
 	</div>
 
 ## [=Skip the view transition=] ## {#skip-the-view-transition-algorithm}
