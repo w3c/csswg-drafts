@@ -15,7 +15,7 @@ from typing import NamedTuple
 
 import bikeshed  # type: ignore[import-not-found]
 import lxml.html
-from bikeshed import metadata
+from bikeshed import messages, metadata
 
 from .models import BikeshedDiagnostic, BuiltSpec, DiscoveredSpec, xpath_elements
 
@@ -73,14 +73,16 @@ def _parse_bikeshed_diagnostics(spec_id: str, raw_output: str) -> list[BikeshedD
 def _build_bikeshed_spec(item: DiscoveredSpec, last_edited: str) -> BuiltSpec:
     """Build a single Bikeshed .bs specification in-memory and capture diagnostics."""
     msg_buffer = io.StringIO()
-    with bikeshed.messages.withMessageState(
-        msg_buffer,
-        dieOn="nothing",
-        dieWhen="never",
-        printMode="json",
+    with (
+        messages.newMessageState(
+            msg_buffer,
+            dieOn="nothing",
+            dieWhen="never",
+            printMode="json",
+        ),
+        bikeshed.Spec(inputFilename=str(item.source_path)) as spec,
     ):
-        spec = bikeshed.Spec(inputFilename=str(item.source_path))
-        spec.mdCommandLine = metadata.MetadataManager()
+        spec.mdCommandLine = metadata.MetadataLayer()
         spec.mdCommandLine.addData("Die On", "nothing")
         spec.mdCommandLine.addData("Date", last_edited)
         spec.mdCommandLine.addData("Text Macro", "BUILTBYGITHUBCI foo")
