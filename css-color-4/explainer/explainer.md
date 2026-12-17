@@ -27,9 +27,9 @@ This explainer focuses on **changes** since the previous (2020) TAG reviews: [#4
 
 ## User-Facing Problems
 
-### sRGB-only
+### Limited range of colors
 
-CSS content creators were restricted to the **narrow-gamut sRGB** color space from 1998;
+Since the Web started, CSS content creators were restricted to the **narrow-gamut sRGB** color space from 1998;
 many everyday colors are outside this gamut and could not be used on the Web.
 Meanwhile, since around 2015, wide-gamut displays have become commonplace,
 and native apps are able to use all displayable colors.
@@ -39,13 +39,15 @@ but CSS did not support them.
 In the image below, the sRGB gamut (the range of colors that can be represented) is the smallest, innermost shape while the outer two
 are common wide-gamut spaces - [Display P3](https://www.w3.org/TR/css-color-4/#predefined-display-p3), and [ITU Rec.BT 2020](https://www.w3.org/TR/css-color-4/#predefined-rec2020).
 (Both of these are supported in CSS Color 4).
-The Display P3 gamut is approximately **50% larger** than that of sRGB, and Rec.BT 2020 is even larger.
+The Display P3 gamut is approximately **50% larger** by volume than that of sRGB, and Rec.BT 2020 is **150%** larger!
 
 [^chroma]: aka chroma or saturation
 
 <figure>
 
-![Three color gamuts, in Oklab color space](./images/sRGB-DisplayP3-rec2020-in-Oklab.png)
+<img src="./images/sRGB-DisplayP3-rec2020-in-Oklab.png"
+alt="Three color gamuts, in Oklab color space"
+width="600">
 
 <figcaption>
 
@@ -56,24 +58,15 @@ Hue is the 0° - 360° angle around that neutral axis.
 
 </figure>
 
-### Generating or adjusting colors
+<!-- ### Generating or adjusting colors
 
 CSS lacked color manipulation functions,
 so authors were forced to use server-side preprocessors
-which often used the HSL colorspace.
-This has well-known usability problems, and is not perceptually uniform.
+which often used the HSL 
 In consequence, programatically generated color palettes
-often required hand correction before being usable in production.
+often required hand correction before being usable in production. -->
 
-In the diagram below, the starting and end colors are the same in both rows.
-The top row interpolates in HSL;
-the patches do not have a uniform visual lightness,
-and the hues do not look evenly spaced.
-The bottom row interpolates in [Oklch](https://www.w3.org/TR/css-color-4/#ok-lab) (which [CSS Color 4 supports](https://www.w3.org/TR/css-color-4/#specifying-oklab-oklch));
-the lightness is uniform as is the hue spacing.
-ΔEOK2, [defined in CSS Color 4](https://www.w3.org/TR/css-color-4/#color-difference-OK2), is a measure of visual color difference.
 
-![Interpolation in HSL and in Oklch](./images/hsl-vs-oklch-interpolation.svg)
 
 ### Low quality color interpolation
 
@@ -81,6 +74,30 @@ The Web platform interpolated colors (for example, in gradients)
 directly in the gamma-encoded sRGB space.
 As this is not perceptually uniform,
 the resulting colors deviated from the expected hue and were typically too dark.
+
+As a work-around, content developers took 
+to mixing colors using server-side preprocessors,
+for example in [Sass](https://sass-lang.com/). 
+This was typically done in the HSL colorspace.
+This has well-known usability problems, and is not perceptually uniform.
+
+In the diagram below, the starting and end colors are the same in both rows.
+The aim is to create intermediate colors, differing evenly in hue
+but maintaining the same lightness and chroma.
+
+The top row interpolates in HSL;
+the patches do not have a uniform visual lightness,
+and the hues do not look evenly spaced.
+The bottom row interpolates in [Oklch](https://www.w3.org/TR/css-color-4/#ok-lab) (which [CSS Color 4 supports](https://www.w3.org/TR/css-color-4/#specifying-oklab-oklch));
+the lightness is uniform as is the hue spacing.
+ΔEOK2, [defined in CSS Color 4](https://www.w3.org/TR/css-color-4/#color-difference-OK2), is a measure of visual color difference.
+
+<figure>
+<img src="./images/hsl-vs-oklch-interpolation.svg"
+alt="Interpolation in HSL and in Oklch"
+width="600">
+</figure>
+
 Interpolating in an industry-standard colorspace like CIE Lab
 fixes that, but introduces noticeable and undesirable hue shifts.
 Interpolating in the fairly recent Oklab colorspace (supported in CSS Color 4)
@@ -88,7 +105,11 @@ fixes all these problems.
 
 The image below, [taken from CSS Images 4](https://drafts.csswg.org/css-images-4/#ex-colorspaces-blue-white), shows the same linear gradient in CIE Lab (purple), sRGB (too dark) and Oklab (correct).
 
-![white to blue gradients interpolating in three color spaces](./images/rectangular-fff-01e.png)
+<figure>
+<img src="./images/rectangular-fff-01e.png" 
+alt="white to blue gradients interpolating in three color spaces"
+width="600"/>
+</figure>
 
 ### Gamut mapping
 
