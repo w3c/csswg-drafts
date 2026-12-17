@@ -635,6 +635,15 @@ Note: An <code>element.startViewTransition()</code> call does not update
 			then [=skip the view transition|skip=] |viewTransition| with an "{{InvalidStateError}}" {{DOMException}},
 			and return |viewTransition|.
 
+		1. If any [=flat tree=] [=tree/ancestor=] [=/element=] |ancestor| of [=this=] has an [=active view transition=]
+			(either via |ancestor|'s [=element/active view transition=]
+			or, if |ancestor| is the [=document element=], |document|'s [=document/active view transition=]),
+			then [=skip the view transition|skip=] |viewTransition| with an "{{InvalidStateError}}" {{DOMException}},
+			and return |viewTransition|.
+
+			Note: Starting an outer transition while an inner [=scoped view transition=] is active does not skip either transition,
+			because the inner transition's [=ViewTransition/root element=] forces [=view transition scoping=] and isolates its subtree.
+
 		1. If [=this=] is not the [=/root element|document root element=],
 			force [=this=] to have both [=layout containment=] and [=view transition scoping=] for the duration of the transition.
 
@@ -695,11 +704,15 @@ the active view transition of an element is exposed to script via a property on 
 ## The {{ViewTransition}} interface ## {#the-domtransition-interface}
 
 	<xmp class=idl>
+		dictionary ViewTransitionResult {
+			required boolean skipped;
+		};
+
 		[Exposed=Window]
 		interface ViewTransition {
 			readonly attribute Promise<undefined> updateCallbackDone;
 			readonly attribute Promise<undefined> ready;
-			readonly attribute Promise<undefined> finished;
+			readonly attribute Promise<ViewTransitionResult> finished;
 			undefined skipTransition();
 			[SameObject] readonly attribute ViewTransitionTypeSet types;
 			readonly attribute Element transitionRoot;
@@ -732,7 +745,8 @@ the active view transition of an element is exposed to script via a property on 
 			with the [[web-animations-1#extensions-to-the-element-interface|Web Animation API]].
 
 		: <code>{{ViewTransition|viewTransition}}.{{ViewTransition/finished}}</code>
-		:: A promise that fulfills once the end state is fully visible and interactive to the user.
+		:: A promise that fulfills with a {{ViewTransitionResult}} once the end state is fully visible and interactive to the user,
+			with {{ViewTransitionResult/skipped}} indicating whether the transition was skipped.
 
 			It only rejects if {{ViewTransitionUpdateCallback|updateCallback}} returns a rejected promise,
 			as this indicates the end state wasn't created.
@@ -740,7 +754,7 @@ the active view transition of an element is exposed to script via a property on 
 			Otherwise, if a transition fails to begin,
 			or is skipped (by {{ViewTransition/skipTransition()}}),
 			the end state is still reached,
-			so {{ViewTransition/finished}} fulfills.
+			so {{ViewTransition/finished}} fulfills with {{ViewTransitionResult/skipped}} set to true.
 
 		: <code>{{ViewTransition|viewTransition}}.{{ViewTransition/skipTransition}}()</code>
 		:: Immediately finish the transition, or prevent it starting.
@@ -920,6 +934,8 @@ the active view transition of an element is exposed to script via a property on 
 			Each [=view transition name=] is a [=tree-scoped name=].
 
 			The values <css>none</css>, <css>auto</css>, and <css>match-element</css> are excluded from <<custom-ident>> here.
+			Additionally, any <<custom-ident>> starting with <code>-ua-</code> is excluded from <<custom-ident>>
+			except in the [=user-agent origin=].
 
 			Note: If this name is not unique within a single transition
 			(i.e. if two elements simultaneously specify the same [=view transition name=])
@@ -2072,6 +2088,7 @@ This will activate any of the following selectors:
 :root:active-view-transition-type(reverse) {}
 :root:active-view-transition-type(slide-in, reverse) {}
 :root:active-view-transition-type(slide-in, something-else) {}
+:root:active-view-transition-type(*) {}
 :root:active-view-transition {}
 ```
 
@@ -2090,7 +2107,7 @@ document.startViewTransition({update: updateTheDOMSomehow});
 
 /* This would not be active */
 :root:active-view-transition-type(slide-in) {}
-:root:active-view-transition-type(any-type-at-all-except-star) {}
+:root:active-view-transition-type(*) {}
 ```
 </div>
 
@@ -2110,13 +2127,16 @@ The <dfn id="active-view-transition-type-pseudo">:active-view-transition-type()<
 It has the following syntax definition:
 
 <pre class=prod>
-	:active-view-transition-type(<<view-transition-type>>#)
+	:active-view-transition-type( '*' | <<view-transition-type>># )
 </pre>
 
 The [=specificity=] of an '':active-view-transition-type()'' is one pseudo-class selector.
 
-An '':active-view-transition-type()'' pseudo-class matches the [=document element=] when its [=node document=] has an non-null [=active view transition=],
-whose [=ViewTransition/active types=]'s [=set entries=] [=set/contains=] at least one of the <<view-transition-type>> arguments.
+An '':active-view-transition-type()'' pseudo-class matches the [=document element=] when its [=node document=] has a non-null [=active view transition=],
+and either:
+
+* its argument is ''*'' and the [=set entries=] of that [=active view transition=]'s [=ViewTransition/active types=] [=set/contain=] at least one valid <<view-transition-type>>, or
+* the [=set entries=] of that [=active view transition=]'s [=ViewTransition/active types=] [=set/contain=] at least one of the <<view-transition-type>> arguments.
 
 
 ## Activating the transition type for cross-document view transitions ## {#types-cross-doc}
@@ -3388,13 +3408,14 @@ To <dfn>adjust nested view transition group transform</dfn> given a |transform| 
 			if {{ViewTransition/skipTransition()}} is called after we start animating.
 			In that case, this step is a no-op.
 
-		1. [=Resolve=] |transition|'s [=ViewTransition/finished promise=] with the result of [=reacting=] to |transition|'s [=ViewTransition/update callback done promise=]:
+		1. [=React=] to |transition|'s [=ViewTransition/update callback done promise=]:
 
-			- If the promise was fulfilled, then return undefined.
+			- If |transition|'s [=ViewTransition/update callback done promise=] was fulfilled,
+				then [=resolve=] |transition|'s [=ViewTransition/finished promise=]
+				with a new {{ViewTransitionResult}} dictionary whose {{ViewTransitionResult/skipped}} member is true.
 
-			Note: Since the rejection of |transition|'s [=ViewTransition/update callback done promise=] isn't explicitly handled here,
-			if |transition|'s [=ViewTransition/update callback done promise=] rejects,
-			then |transition|'s [=ViewTransition/finished promise=] will reject with the same reason.
+			- If |transition|'s [=ViewTransition/update callback done promise=] was rejected with |rejectionReason|,
+				then [=reject=] |transition|'s [=ViewTransition/finished promise=] with |rejectionReason|.
 	</div>
 
 ## View transition page-visibility change steps ## {#page-visibility-change-steps}
@@ -3557,7 +3578,8 @@ To <dfn>adjust nested view transition group transform</dfn> given a |transform| 
 
 					1. [=Clear view transition|clear=] |transition|.
 
-					1. [=Resolve=] |transition|'s [=ViewTransition/finished promise=].
+					1. [=Resolve=] |transition|'s [=ViewTransition/finished promise=]
+						with a new {{ViewTransitionResult}} dictionary whose {{ViewTransitionResult/skipped}} member is false.
 
 			1. Return.
 
