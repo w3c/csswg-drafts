@@ -15,7 +15,7 @@
 <!-- START doctoc generated TOC please keep comment here to allow auto update -->
 <!-- END doctoc generated TOC please keep comment here to allow auto update -->
 
-## Introduction
+## Introduction {#intro}
 
 CSS Spatial Layout introduces true 3D positioning to the web
 by extending familiar concepts
@@ -53,7 +53,7 @@ to dynamically control the distance in front of the page from which content can 
  - DOM structure and reading order are preserved so the content remains accessible.
  - Spatial content can be accessed alongside existing web content rather than being a separate experience.
 
-## User-Facing Problem
+## User-Facing Problem {#problem-statement}
 
 Today, web content is flat,
 even on devices with stereoscopic displays.
@@ -105,9 +105,9 @@ and degrades gracefully on flat screens.
 	Authors cannot set a virtual camera position or field of view.
 	However, authors can adjust the position and transform of content within a spatial context dynamically.
 
-## Proposed Approach
+## Proposed Approach {#proposal}
 
-### Spatial Contexts
+### Spatial Contexts {#spatial-contexts}
 
 The new `spatial` property creates a **spatial container**:
 a box that supports 3D layout for its descendants.
@@ -164,7 +164,7 @@ content is otherwise laid out as normal.
 The `.viewer` element cuts a window into its own 3D space.
 The `<h2>` is pushed 1cm into the portal.
 
-### Raising Content Off the Page: Spatial Relative Positioning
+### Raising Content Off the Page: Spatial Relative Positioning {#spatial-relative}
 
 Within a spatial container,
 `position: relative` allows the new `inset-back` and `inset-front` properties
@@ -225,7 +225,7 @@ The card itself stays flat.
 The `front-limit` caps how far forward anything can go.
 Setting it to `0` on inactive tabs it keeps their content flat.
 
-### Creating 3D Scenes: Absolute Spatial Positioning
+### Creating 3D Scenes: Absolute Spatial Positioning {#spatial-absolute}
 
 A new position value,
 `position: spatial-absolute`, works like `position: absolute` but in three dimensions.
@@ -281,7 +281,7 @@ creating a layered parallax scene.
 Each image is absolutely positioned to fill the portal window
 and placed at a different distance using `inset-back`.
 
-### 3D Transforms
+### 3D Transforms {#spatial-transforms}
 
 For more complex effects such as rotations or scaling,
 [CSS Transforms](https://www.w3.org/TR/css-transforms-2/) can be used alongside spatial positioning.
@@ -331,7 +331,7 @@ Elements that aren't a child of an element with `transform-style: preserve-3d`,
 or aren't otherwise spatially positioned,
 get their transforms projected back to two dimensions.
 
-### Front Limits
+### Front Limits {#front-limits}
 
 The **`front-limit` property** controls how far forward content can extend from the page surface.
 The UA is responsible for choosing a comfortable maximum for the user,
@@ -437,7 +437,7 @@ The same set of recipe cards adapts to the available `front-limit` media query:
 
 Under some circumstances the `front-limit` maximum value may temporarily be smaller than the value provided by the media query.
 
-### Configuring the Back Spatial Context
+### Configuring the Back Spatial Context {#portal-configuration}
 
 When an element establishes a portal (`spatial: portal`),
 these properties can configure the back spatial context.
@@ -499,7 +499,7 @@ This portal turns its contents by `45deg`
 before performing the autofit behaviour
 so that it still fits in the container even though it has now been rotated.
 
-### Anchor Positioning in 3D
+### Anchor Positioning in 3D {#spatial-anchoring}
 
 CSS Anchor Positioning already lets you tether one element to another in 2D.
 This module extends that capability to the z-axis,
@@ -583,7 +583,7 @@ users can rotate it (`orbit`) and push it forward and back (`pan-z`).
 The interaction feels native: familiar gestures work without any JavaScript.
 The `<p>` is anchored to the top of the model using `position-area`.
 
-### Environment Maps
+### Environment Maps {#environment-maps}
 
 Authors can define shared environment maps for lighting `<model>` and other 3D content,
 using the `@environment-map` at-rule and the `environment` shorthand.
@@ -614,7 +614,7 @@ using the `@environment-map` at-rule and the `environment` shorthand.
 </div>
 ```
 
-## Alternatives Considered
+## Alternatives Considered {#alternatives}
 
 ### Inline stereoscopic WebXR sessions
 
@@ -666,7 +666,7 @@ The current design unifies both:
 `spatial: page` for front-only effects,
 `spatial: portal` for full front-and-back 3D scenes.
 
-## Accessibility, Internationalization, Privacy, and Security Considerations
+## Accessibility, Internationalization, Privacy, and Security Considerations {#user-considerations}
 
 **Accessibility:**
 Spatial layout does not change document structure or reading order.
