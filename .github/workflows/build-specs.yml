@@ -43,18 +43,31 @@ jobs:
           for file in ./**/Overview.html; do
             cp "$file" "$(dirname "$file")/index.html"
           done
-          # Handle bikeshed specs.
-          for file in ./**/Overview.bs; do
+          # Handle bikeshed specs: every tracked .bs file, at any depth.
+          # Overview.bs becomes index.html in the same directory; any other
+          # FOO.bs becomes FOO.html next to it.
+          while IFS= read -r file; do
+            case "$file" in
+              */Overview.bs | Overview.bs) is_overview=1; out="${file%Overview.bs}index.html" ;;
+              *)                           is_overview=0; out="${file%.bs}.html" ;;
+            esac
             # We use `date` to build a YYYY-MM-DD date rather than using git's
             # `--format=%as` because we want the date not to depend on the
             # committer's timezone. We use UTC to avoid depending on the build
             # runner's timezone as well.
             echo "==============================================================="
-            echo "Building $file"
+            echo "Building $file -> $out"
             TIMESTAMP="$(git log -1 --format=%at "$file")"
             SHORT_DATE="$(date --date=@"$TIMESTAMP" --utc +%F)"
-            bikeshed -f spec "$file" "${file%Overview.bs}index.html" --md-date="$SHORT_DATE" --md-Text-Macro="BUILTBYGITHUBCI foo"
-          done
+            if ! bikeshed -f spec "$file" "$out" --md-date="$SHORT_DATE" --md-Text-Macro="BUILTBYGITHUBCI foo"; then
+              # A broken spec fails the deployment, but a broken
+              # auxiliary document (explainer, notes, ...) must not.
+              if [ "$is_overview" = 1 ]; then
+                exit 1
+              fi
+              echo "::warning file=$file::Bikeshed failed to build $file"
+            fi
+          done < <(git ls-files '*.bs')
       - name: Build issues lists
         run: |
           for file in ./**/*.bsi ./**/issues-*.txt; do

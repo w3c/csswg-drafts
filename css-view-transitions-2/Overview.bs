@@ -60,6 +60,7 @@ spec:infra; type:dfn; text:list
 spec:css-borders-4; type: property;
 	text:border-radius;
 	text:border-width;
+	text:corner-shape;
 spec:css-break-4; type:dfn; text:fragment
 spec:css2; type:dfn; text:viewport
 </pre>
@@ -266,8 +267,10 @@ spec:css2; type:dfn; text:viewport
 	the API is not responsible for queuing or otherwise scheduling DOM changes
 	beyond any scheduling needed for the transition itself.
 	Some asynchronous DOM changes can happen concurrently (e.g if they're happening within independent components),
-	whereas others need to queue, or abort an earlier change. The callback execution order is only specified for
-	callbacks that result from view transitions on the same root element, or on elements related by DOM ancestors.
+	whereas others need to queue, or abort an earlier change.
+	When multiple [=view transitions=] are started, their [=ViewTransition/update callbacks=] are invoked
+	in the order in which their corresponding {{ViewTransition}} objects were created
+	(though asynchronous callbacks may still interleave once invoked).
 	In general, the scheduling order is best left to a feature or framework that has a more holistic view of the application.
 
 ## Rendering Model ## {#rendering-model}
@@ -498,8 +501,8 @@ spec:css2; type:dfn; text:viewport
 				document.documentElement.animate(
 					{
 						clipPath: [
-							\`circle(0 at ${x}px ${y}px)\`,
-							\`circle(${endRadius}px at ${x}px ${y}px)\`,
+							`circle(0 at ${x}px ${y}px)`,
+							`circle(${endRadius}px at ${x}px ${y}px)`,
 						],
 					},
 					{
@@ -623,7 +626,10 @@ Note: An <code>element.startViewTransition()</code> call does not update
 		1. Let |document| be [=this's=] [=relevant global object's=] [=associated document=].
 
 		1. Let |viewTransition| be a new {{ViewTransition}} object in |document|'s [=relevant Realm=],
-			with [=ViewTransition/root element=] set to [=this=].
+			with [=ViewTransition/root element=] set to [=this=],
+			and [=ViewTransition/creation index=] set to |document|'s [=document/next view transition index=].
+
+		1. Increment |document|'s [=document/next view transition index=].
 
 		1. If |callbackOptions| is a {{ViewTransitionUpdateCallback}},
 			set |viewTransition|'s [=update callback=] to |callbackOptions|.
@@ -851,6 +857,11 @@ the active view transition of an element is exposed to script via a property on 
 		:: An integer, initially 0.
 			Represents the count of promises that have been added via {{ViewTransition/waitUntil()}}
 			and have not settled.
+
+		: <dfn>creation index</dfn>
+		:: An integer, initially 0.
+			Represents the order in which the {{ViewTransition}} was created
+			relative to other {{ViewTransition}}s in the same {{Document}}.
 	</dl>
 
 	The {{ViewTransition/finished}} [=getter steps=] are to return [=this's=] [=ViewTransition/finished promise=].
@@ -1378,6 +1389,11 @@ and by applying ''view-transition-group'' to the internal element referencing th
 	if its <<pt-name-selector>> matches that [=pseudo-element=]’s [=view transition name=],
 	i.e. if it is either ''*'' or a matching <<custom-ident>>.
 
+	When a [=named view transition pseudo-element=] [=selector=] is parsed by a script API
+	(such as {{Window/getComputedStyle()}} or {{KeyframeEffect/pseudoElement}}),
+	the ''*'' argument is not allowed and must be treated as an [=invalid selector=];
+	only a <<custom-ident>> argument is valid in those contexts.
+
 	Note: The [=view transition name=] of a [=view transition pseudo-element=]
 	is set to the 'view-transition-name' that triggered its creation.
 
@@ -1488,7 +1504,7 @@ and by applying ''view-transition-group'' to the internal element referencing th
 	on either the element itself or on its contained element.
 	It serves as a container for descendant ''view-transition-group()'' pseudo-elements.
 	By default, it is sized to the same size as the corresponding ''view-transition-group()'' pseudo element.
-	By default, it has a transparent border that matches the size and shape of the border on the element that caused this structure to be created.
+	By default, it has a transparent border that matches the 'border-width', 'border-radius', and 'corner-shape' of the element that caused this structure to be created.
 
 	Note: The size and border setting on this pseudo element allow the developer
 	to enable clipping of the descedant pseudo elements with a simple ''overflow:
@@ -1651,6 +1667,7 @@ whose [=ViewTransition/captured root inner size=] is not null:
 		block-size: auto;
 	}
 
+	::view-transition-group-children(*),
 	::view-transition-image-pair(*),
 	::view-transition-old(*),
 	::view-transition-new(*) {
@@ -1843,7 +1860,7 @@ Similar to a same-document view transition, the author can now select different 
 	Instead, we opt in to triggering view-transitions on navigation in both page 1 and page 2:
 
 	```css
-	// in both documents:
+	/* in both documents */
 	@view-transition {
 		navigation: auto;
 	}
@@ -2281,6 +2298,11 @@ div.box {
 	in its <<pt-class-selector>> would only match an element if the [=captured element/class list=] value in
 	[=ViewTransition/named elements=] for the pseudo-element's 'view-transition-name' [=list/contains=] all of those values.
 
+	When a [=named view transition pseudo-element=] [=selector=] is parsed by a script API
+	(such as {{Window/getComputedStyle()}} or {{KeyframeEffect/pseudoElement}}),
+	a <<pt-class-selector>> is not allowed and must be treated as an [=invalid selector=];
+	only a single <<custom-ident>> name argument is valid in those contexts.
+
 	The [=specificity=] of a [=named view transition pseudo-element=] [=selector=] with either:
 		* a <<pt-name-selector>> with a <<custom-ident>>; or
 		* a <<pt-class-selector>> with at least one <<custom-ident>>,
@@ -2396,6 +2418,9 @@ A 'view-transition-name' generated by <css>auto</css> or <css>match-element</css
 		: <dfn>update callback queue</dfn>
 		:: A [=/list=], initially empty.
 
+		: <dfn>next view transition index</dfn>
+		:: an integer. Initially 0.
+
 		: <dfn>inbound view transition params</dfn>
 		:: a [=view transition params=], or null.
 			Initially null.
@@ -2469,6 +2494,12 @@ A 'view-transition-name' generated by <css>auto</css> or <css>match-element</css
 		: <dfn for="captured element">old border width</dfn>
 		:: 'border-width' [=used value=] (top, right, bottom and left pixel values) or null, initially null.
 
+		: <dfn for="captured element">old border radius</dfn>
+		:: 'border-radius' [=computed value=] or null, initially null.
+
+		: <dfn for="captured element">old corner shape</dfn>
+		:: 'corner-shape' [=computed value=] or null, initially null.
+
 		: <dfn for="captured element">clips overflow x</dfn>
 		: <dfn for="captured element">clips overflow y</dfn>
 		:: A boolean, initially false.
@@ -2493,6 +2524,15 @@ A 'view-transition-name' generated by <css>auto</css> or <css>match-element</css
 		:: A {{CSSStyleRule}} or null. Initially null.
 
 		: <dfn>image animation name rule</dfn>
+		:: A {{CSSStyleRule}} or null. Initially null.
+
+		: <dfn>group children keyframes</dfn>
+		:: A {{CSSKeyframesRule}} or null. Initially null.
+
+		: <dfn>group children animation name rule</dfn>
+		:: A {{CSSStyleRule}} or null. Initially null.
+
+		: <dfn>group children styles rule</dfn>
 		:: A {{CSSStyleRule}} or null. Initially null.
 
 		: <dfn>group children overflow rule</dfn>
@@ -2522,17 +2562,23 @@ It has the following [=struct/items=]:
 
 		To <dfn>perform pending transition operations</dfn> given a {{Document}} |document|, perform the following steps:
 
+		1. [=Flush the update callback queue=] given |document|.
+
+			Note: this ensures that any changes to the DOM scheduled by previously skipped transitions are done before the old state for pending transitions is captured.
+
 		1. Let |transitions| be a new [=/list=].
 
 		1. If |document|'s [=document/active view transition=] is not null,
 			[=list/append=] |document|'s [=document/active view transition=] to |transitions|.
 
 		1. [=list/For each=] |element| with a [=node document=] equal to |document|
-			whose [=element/active view transition=] is not null,
-			in [=tree order=] (with disconnected elements following connected ones):
+			whose [=element/active view transition=] is not null:
 
 			1. If |transitions| does not [=list/contain=] |element|'s [=element/active view transition=],
 				then [=list/append=] |element|'s [=element/active view transition=] to |transitions|.
+
+		1. Set |transitions| to the result of [=list/sorting in ascending order=] |transitions|,
+			with |a| being less than |b| if |a|'s [=ViewTransition/creation index=] is less than |b|'s [=ViewTransition/creation index=].
 
 		1. [=list/For each=] |transition| of |transitions|:
 
@@ -2581,10 +2627,6 @@ It has the following [=struct/items=]:
 		then captures the new state of the document.
 
 		1. Let |document| be |transition|'s [=relevant global object's=] [=associated document=].
-
-		1. [=Flush the update callback queue=].
-
-			Note: this ensures that any changes to the DOM scheduled by other skipped transitions are done before the old state for this transition is captured.
 
 		1. If |transition|'s [=ViewTransition/root element=] does not [=qualify to be a view transition scope=],
 			then [=skip the view transition=] for |transition| with an "{{InvalidStateError}}" {{DOMException}} in |transition|'s [=relevant Realm=],
@@ -3019,12 +3061,12 @@ It has the following [=struct/items=]:
 		Note: this means that any running transition would be skipped when the document is ready
 		to unload.
 
-	1. Let |root| be |oldDocument|'s [=document element=].
-
-	1. If |root| is null, then return null.
+	1. If |oldDocument|'s [=document element=] is null, then return null.
 
 	1. Let |outboundTransition| be a new {{ViewTransition}} object in |oldDocument|'s [=relevant Realm=],
-		with [=ViewTransition/root element=] set to |root|.
+		with [=ViewTransition/creation index=] set to |oldDocument|'s [=document/next view transition index=].
+
+	1. Increment |oldDocument|'s [=document/next view transition index=].
 
 	1. Set |outboundTransition|'s [=ViewTransition/active types=] to |transitionTypesFromRule|.
 
@@ -3133,14 +3175,14 @@ Prepend the following step to the [=Perform pending transition operations=] algo
 
 	1. If |resolvedRule| is "<code>skip transition</code>", then return null.
 
-	1. Let |root| be |document|'s [=document element=].
-
-	1. If |root| is null, then return null.
+	1. If |document|'s [=document element=] is null, then return null.
 
 	1. Let |transition| be a new {{ViewTransition}} in |document|'s [=relevant Realm=],
-		whose [=ViewTransition/root element=] is |root|,
-		[=ViewTransition/named elements=] is |inboundViewTransitionParams|'s [=view transition params/named elements=],
-		and [=ViewTransition/initial snapshot containing block size=] is |inboundViewTransitionParams|'s [=view transition params/initial snapshot containing block size=].
+		whose [=ViewTransition/named elements=] is |inboundViewTransitionParams|'s [=view transition params/named elements=],
+		[=ViewTransition/initial snapshot containing block size=] is |inboundViewTransitionParams|'s [=view transition params/initial snapshot containing block size=],
+		and [=ViewTransition/creation index=] is |document|'s [=document/next view transition index=].
+
+	1. Increment |document|'s [=document/next view transition index=].
 
 	1. Set |document|'s [=active view transition=] to |transition|.
 
@@ -3233,6 +3275,10 @@ When  [[css-view-transitions-1#capture-old-state-algorithm|capturing the old sta
 
 	1. Set |capturedElement|'s [=captured element/old border width=] to |element|'s [=used value|used=] 'border-width'.
 
+	1. Set |capturedElement|'s [=captured element/old border radius=] to |element|'s [=computed value=] of 'border-radius'.
+
+	1. Set |capturedElement|'s [=captured element/old corner shape=] to |element|'s [=computed value=] of 'corner-shape'.
+
 	1. [=Record scoped root overflow clipping=] given |capturedElement|, |transition|, and |element|.
 </div>
 
@@ -3285,6 +3331,46 @@ When [[css-view-transitions-1#setup-transition-pseudo-elements-algorithm|setting
 			compared to the border box of ''::view-transition-group-children()'',
 			so nested groups may paint over classic scrollbars until 'scrollbar-gutter' is taken into account.
 
+		1. If both of |groupContainerElement|'s [=captured element/old image=] and [=captured element/new element=]
+			are not null:
+
+			1. Let |document| be |transition|'s [=relevant global object's=] [=associated document=].
+
+			1. Let |borderWidth| be |groupContainerElement|'s [=captured element/old border width=].
+
+			1. Let |borderRadius| be |groupContainerElement|'s [=captured element/old border radius=].
+
+			1. Let |cornerShape| be |groupContainerElement|'s [=captured element/old corner shape=].
+
+			1. Set |groupContainerElement|'s [=captured element/group children keyframes=] to a new {{CSSKeyframesRule}} representing the following CSS,
+				and append it to |document|'s [=document/dynamic view transition style sheet=]:
+
+				<!-- deliberately using <pre> so the example can contain <var> references -->
+				<pre highlight="css">
+					@keyframes -ua-view-transition-group-children-anim-<var>containingGroupName</var> {
+						from {
+							border-width: <var>borderWidth</var>;
+							border-radius: <var>borderRadius</var>;
+							corner-shape: <var>cornerShape</var>;
+						}
+					}
+				</pre>
+
+				Note: The above code example contains variables to be replaced.
+
+			1. Set |groupContainerElement|'s [=captured element/group children animation name rule=] to a new {{CSSStyleRule}}
+				selecting <code>::view-transition-group-children(<var>containingGroupName</var>)</code>
+				[=originating element|originating=] from |transition|'s [=ViewTransition/root element=]
+				with the following declaration,
+				and append it to |document|'s [=document/dynamic view transition style sheet=]:
+
+				<!-- deliberately using <pre> so the example can contain <var> references -->
+				<pre highlight="css">
+					animation-name: -ua-view-transition-group-children-anim-<var>containingGroupName</var>;
+				</pre>
+
+				Note: The above code example contains variables to be replaced.
+
 	1. Append |group| to |childrenContainerGroup|.
 
 	1.  When setting the animation keyframes given |transform|, [=adjust nested view transition group transform|adjust=] |transform| given |groupContainerElement|.
@@ -3310,9 +3396,17 @@ When [[css-view-transitions-1#style-transition-pseudo-elements-algorithm|updatin
 To <dfn>adjust nested view transition group transform</dfn> given a |transform| and a [=captured element=] |groupContainerElement|:
 	1. Let |childrenTransform| be |groupContainerElement|'s [=transform from snapshot containing block=].
 
-	1. If |childrenTransform| is null, set it to |groupContainerElement|'s [=captured element/old transform=].
+	1. Let |borderWidth| be |groupContainerElement|'s [=captured element/old border width=].
 
-	1. Translate |childrenTransform| by |groupContainerElement|'s [=captured element/old border width=]'s left and top components.
+	1. If |childrenTransform| is null:
+
+		1. Set |childrenTransform| to |groupContainerElement|'s [=captured element/old transform=].
+
+	1. Otherwise, if |groupContainerElement|'s [=captured element/new element=] is not null:
+
+		1. Set |borderWidth| to the [=used value=] of 'border-width' on |groupContainerElement|'s [=captured element/new element=].
+
+	1. Translate |childrenTransform| by |borderWidth|'s left and top components.
 
 	1. Multiply |transform| by the inverse matrix of |childrenTransform|.
 </div>
@@ -3382,9 +3476,12 @@ To <dfn>adjust nested view transition group transform</dfn> given a |transform| 
 	</div>
 	<div algorithm>
 		To <dfn>flush the update callback queue</dfn> given a {{Document}} |document|:
-			1. [=list/For each=] |transition| in |document|'s [=update callback queue=], [=call the update callback=] given |transition|.
+			1. Let |queue| be the result of [=list/sorting in ascending order=] |document|'s [=update callback queue=],
+				with |a| being less than |b| if |a|'s [=ViewTransition/creation index=] is less than |b|'s [=ViewTransition/creation index=].
 
 			1. Set |document|'s [=update callback queue=] to an empty list.
+
+			1. [=list/For each=] |transition| in |queue|, [=call the update callback=] given |transition|.
 	</div>
 
 ## [=Skip the view transition=] ## {#skip-the-view-transition-algorithm}
@@ -3443,6 +3540,20 @@ To <dfn>adjust nested view transition group transform</dfn> given a |transform| 
 			1. Set |document|'s [=inbound view transition params=] to null.
 
 		Note: this is called from the HTML spec.
+	</div>
+
+## View transition removing steps ## {#view-transition-removing-steps}
+
+	<div algorithm>
+		The <dfn export>view transition removing steps</dfn> given an [=/element=] |element| are:
+
+		Note: These steps are invoked synchronously as part of DOM <a href="https://dom.spec.whatwg.org/#concept-node-remove-ext">removing steps</a> when |element| becomes disconnected (no longer [=/connected=]).
+
+		1. If |element| is [=/connected=], then return.
+
+		1. If |element|'s [=element/active view transition=] is not null,
+			then [=skip the view transition|skip=] |element|'s [=element/active view transition=]
+			with an "{{InvalidStateError}}" {{DOMException}} in |element|'s [=relevant Realm=].
 	</div>
 
 ## [=Capture the image=] ## {#capture-the-image-algorithm}
@@ -3612,7 +3723,7 @@ To <dfn>adjust nested view transition group transform</dfn> given a |transform| 
 
 		1. [=map/For each=] |transitionName| → |capturedElement| of |transition|'s [=ViewTransition/named elements=]:
 
-			1. Let |width|, |height|, |transform|, |writingMode|, |direction|, |textOrientation|, |mixBlendMode|, |backdropFilter| and |colorScheme| be null.
+			1. Let |width|, |height|, |transform|, |writingMode|, |direction|, |textOrientation|, |mixBlendMode|, |backdropFilter|, |colorScheme|, |borderWidth|, |borderRadius|, and |cornerShape| be null.
 
 			1. If |capturedElement|'s [=new element=] is null, then:
 
@@ -3633,6 +3744,12 @@ To <dfn>adjust nested view transition group transform</dfn> given a |transform| 
 				1. Set |backdropFilter| to |capturedElement|'s [=captured element/old backdrop-filter=].
 
 				1. Set |colorScheme| to |capturedElement|'s [=captured element/old color-scheme=].
+
+				1. Set |borderWidth| to |capturedElement|'s [=captured element/old border width=].
+
+				1. Set |borderRadius| to |capturedElement|'s [=captured element/old border radius=].
+
+				1. Set |cornerShape| to |capturedElement|'s [=captured element/old corner shape=].
 
 			1. Otherwise:
 
@@ -3666,6 +3783,12 @@ To <dfn>adjust nested view transition group transform</dfn> given a |transform| 
 
 				1. Set |colorScheme| to the [=computed value=] of 'color-scheme' on |capturedElement|'s [=new element=].
 
+				1. Set |borderWidth| to the [=used value=] of 'border-width' on |capturedElement|'s [=new element=].
+
+				1. Set |borderRadius| to the [=computed value=] of 'border-radius' on |capturedElement|'s [=new element=].
+
+				1. Set |cornerShape| to the [=computed value=] of 'corner-shape' on |capturedElement|'s [=new element=].
+
 			1. If |capturedElement|'s [=captured element/group styles rule=] is null,
 				then set |capturedElement|'s [=captured element/group styles rule=] to a new {{CSSStyleRule}} representing the following CSS,
 				and append it to |transition|'s [=relevant global object's=] [=associated document=]'s [=document/dynamic view transition style sheet=].
@@ -3688,6 +3811,27 @@ To <dfn>adjust nested view transition group transform</dfn> given a |transform| 
 				</pre>
 
 				Note: The above code example contains variables to be replaced.
+
+			1. If a ''::view-transition-group-children()'' [=pseudo-element=] with [=view transition name=] |transitionName|
+				[=originating element|originating=] from |transition|'s [=ViewTransition/root element=] exists:
+
+				1. If |capturedElement|'s [=captured element/group children styles rule=] is null,
+					then set |capturedElement|'s [=captured element/group children styles rule=] to a new {{CSSStyleRule}}
+					selecting <code>::view-transition-group-children(<var>transitionName</var>)</code>
+					[=originating element|originating=] from |transition|'s [=ViewTransition/root element=]
+					with the following declarations,
+					and append it to |transition|'s [=relevant global object's=] [=associated document=]'s [=document/dynamic view transition style sheet=].
+
+					Otherwise, update |capturedElement|'s [=captured element/group children styles rule=] to match the following declarations:
+
+					<!-- deliberately using <pre> so the example can contain <var> references -->
+					<pre highlight="css">
+						border-width: <var>borderWidth</var>;
+						border-radius: <var>borderRadius</var>;
+						corner-shape: <var>cornerShape</var>;
+					</pre>
+
+					Note: The above code example contains variables to be replaced.
 
 			1. If |capturedElement|'s [=new element=] is not null, then:
 
@@ -3775,18 +3919,64 @@ detailed discussion.
 
 This appendix is <em>informative</em>.
 
+<h3 id="changes-since-2024-11-13">
+Changes from <a href="https://www.w3.org/TR/2024/WD-css-view-transitions-2-20241113/">2024-11-13 Working Draft</a>
+</h3>
+
+* Disallow `*` and <<pt-class-selector>> arguments for [=named view transition pseudo-elements=] in script APIs (<a href="https://github.com/w3c/csswg-drafts/issues/9880">#9880</a>).
+* Animate 'border-width', 'border-radius', and 'corner-shape' on ''::view-transition-group-children()'' (<a href="https://github.com/w3c/csswg-drafts/issues/12363">#12363</a>).
+* Synchronously skip an active view transition when its root element disconnects (<a href="https://github.com/w3c/csswg-drafts/issues/12149">#12149</a>).
+* Invoke update callbacks in {{ViewTransition}} creation order (<a href="https://github.com/w3c/csswg-drafts/issues/13118">#13118</a>).
+* Copy 'border-width', 'border-radius', and 'corner-shape' to ''::view-transition-group-children()'' (<a href="https://github.com/w3c/csswg-drafts/issues/12357">#12357</a>).
+* Skip a [=scoped view transition=] started inside an ancestor with an active transition (<a href="https://github.com/w3c/csswg-drafts/issues/12323">#12323</a>).
+* Disallow `-ua-` prefixed idents for authors in 'view-transition-name' (<a href="https://github.com/w3c/csswg-drafts/issues/12241">#12241</a>).
+* Allow `*` parameter in '':active-view-transition-type()'' (<a href="https://github.com/w3c/csswg-drafts/issues/11152">#11152</a>).
+* Resolve {{ViewTransition/finished}} with a {{ViewTransitionResult}} dictionary (<a href="https://github.com/w3c/csswg-drafts/issues/13379">#13379</a>).
+* Disallow `none` and `-ua-*` at parse time in '':active-view-transition-type()'' (<a href="https://github.com/w3c/csswg-drafts/issues/13141">#13141</a>).
+* Clarify that {{Window/getComputedStyle()}} on non-existent view transition pseudo-elements inherits from the [=ultimate originating element=] (<a href="https://github.com/w3c/csswg-drafts/issues/13904">#13904</a>).
+* Resolve {{ViewTransition/finished}} in its own task when animations complete (<a href="https://github.com/w3c/csswg-drafts/issues/12442">#12442</a>).
+* Auto-nest and per-axis clip self-participating [=scoped view transition=] roots (<a href="https://github.com/w3c/csswg-drafts/issues/13420">#13420</a>, <a href="https://github.com/w3c/csswg-drafts/issues/13639">#13639</a>).
+* Enforce [=view transition scoping=] for active transitions during capture (<a href="https://github.com/w3c/csswg-drafts/issues/13637">#13637</a>).
+* Apply [=size containment=] with captured inner size during [=scoped view transition=] capture and callback (<a href="https://github.com/w3c/csswg-drafts/issues/13428">#13428</a>).
+* Define when an element [=qualifies to be a view transition scope=] (<a href="https://github.com/w3c/csswg-drafts/issues/14416">#14416</a>).
+* Add {{StartViewTransitionOptions/shadowRoots}} to {{StartViewTransitionOptions}} (<a href="https://github.com/w3c/csswg-drafts/issues/12953">#12953</a>).
+* Fix ordering of ''::view-transition-group-children()'' before ''::view-transition-image-pair()'' (<a href="https://github.com/w3c/csswg-drafts/pull/14985">PR #14985</a>).
+* Reference scoped element's {{Element/activeViewTransition}} across transition algorithms (<a href="https://github.com/w3c/csswg-drafts/pull/14418">PR #14418</a>).
+* Clarify {{ViewTransition/waitUntil()}} promise counting on {{ViewTransition}} (<a href="https://github.com/w3c/csswg-drafts/pull/14420">PR #14420</a>).
+* Make view transition pseudo-elements [=fully styleable pseudo-elements=] (<a href="https://github.com/w3c/csswg-drafts/pull/14132">PR #14132</a>).
+* Require [=scoped view transition=] scopes to qualify for [=layout containment=] (<a href="https://github.com/w3c/csswg-drafts/pull/14327">PR #14327</a>).
+* Replace remaining `contain: view-transition` reference with `view-transition-scope: all` (<a href="https://github.com/w3c/csswg-drafts/pull/14171">PR #14171</a>).
+* Disallow `none` and `-ua-*` in view transition types at parse time (<a href="https://github.com/w3c/csswg-drafts/issues/14081">#14081</a>, <a href="https://github.com/w3c/csswg-drafts/pull/14111">PR #14111</a>).
+* Simplify ''::view-transition'' box generation and remove global show-tree flag (<a href="https://github.com/w3c/csswg-drafts/pull/12767">PR #12767</a>).
+* Skip only duplicate-named elements instead of the entire transition (<a href="https://github.com/w3c/csswg-drafts/issues/13438">#13438</a>).
+* Rename 'view-transition-scope' keyword from `auto` to `all` (<a href="https://github.com/w3c/csswg-drafts/pull/13619">PR #13619</a>).
+* Fix [=setup transition pseudo-elements=] to reference the transition's document instead of `this`.
+* Mark {{ViewTransition/types}} attribute as `readonly` (<a href="https://github.com/w3c/csswg-drafts/pull/13466">PR #13466</a>).
+* Add description of nested view transition groups (<a href="https://github.com/w3c/csswg-drafts/pull/13412">PR #13412</a>).
+* Add [=scoped view transition=] layout section and update UA stylesheet (<a href="https://github.com/w3c/csswg-drafts/pull/13408">PR #13408</a>).
+* Update wording to use `opacity: 0` instead of `visibility: hidden` (<a href="https://github.com/w3c/csswg-drafts/issues/12629">#12629</a>).
+* Replace `contain: view-transition` with 'view-transition-scope' property (<a href="https://github.com/w3c/csswg-drafts/issues/13123">#13123</a>).
+* Reorder sections, add issues, and update nested and scoped view transition wording (<a href="https://github.com/w3c/csswg-drafts/pull/13252">PR #13252</a>).
+* Specify {{Element/activeViewTransition}} (<a href="https://github.com/w3c/csswg-drafts/pull/13130">PR #13130</a>).
+* Mark {{ViewTransition/types}} as `[SameObject]` (<a href="https://github.com/w3c/csswg-drafts/pull/13140">PR #13140</a>).
+* Update introduction for [=scoped view transitions=] (<a href="https://github.com/w3c/csswg-drafts/pull/13023">PR #13023</a>).
+* Add {{ViewTransition/waitUntil()}} (<a href="https://github.com/w3c/csswg-drafts/issues/9901">#9901</a>).
+* Integrate [=scoped view transitions=] into the specification.
+* Un-delta Level 2 from Level 1 into a standalone specification.
+* Add {{Document/activeViewTransition}} attribute (<a href="https://github.com/w3c/csswg-drafts/issues/12407">#12407</a>).
+* Define the ''::view-transition-group-children()'' pseudo-element (<a href="https://github.com/w3c/csswg-drafts/issues/11926">#11926</a>).
+* Prefix generated 'view-transition-name' strings with `-ua-` (<a href="https://github.com/w3c/csswg-drafts/issues/12004">#12004</a>).
+* Restrict `view-transition-name: auto` ID matching to other IDs (<a href="https://github.com/w3c/csswg-drafts/issues/11614">#11614</a>).
+* Add `match-element` keyword to 'view-transition-name' (<a href="https://github.com/w3c/csswg-drafts/issues/10995">#10995</a>).
+* Rename "nested view-transitions" section to "nested view-transition groups" (<a href="https://github.com/w3c/csswg-drafts/pull/11658">PR #11658</a>).
+* Revert first pass at layered capture (<a href="https://github.com/w3c/csswg-drafts/pull/11228">PR #11228</a>).
+
 <h3 id="changes-since-2024-05-16">
 Changes from <a href="https://www.w3.org/TR/2024/WD-css-view-transitions-2-20240516/">2024-05-16 Working Draft</a>
 </h3>
 
-* Add {{StartViewTransitionOptions/shadowRoots}} to {{StartViewTransitionOptions}} (<a href="https://github.com/w3c/csswg-drafts/issues/12953">#12953</a>).
-* Add description of nested view transition groups, which was partially missing.
-* Update wording to use `opacity: 0` instead of `visibility: hidden`. See <a href="https://github.com/w3c/csswg-drafts/issues/12629">issue 12629</a>.
-* Replace `contain: view-transition` with `view-transition-scope` property (<a href="https://github.com/w3c/csswg-drafts/issues/13123">pending #13123</a>)
-* Reorder sections, editorial changes, added several issues, updated scoped view transition wording.
-* Add waitUntil() (<a href="https://github.com/w3c/csswg-drafts/issues/9901">#9901</a>)
 * First pass at layered capture (<a href="https://github.com/w3c/csswg-drafts/issues/10585">#10585</a>)
-* Allow transitions when traversing into a document that was created using cross-origin redirects (<a href="https://github.com/w3c/csswg-drafts/issues/11063">#11063</a>#11063)
+* Allow transitions when traversing into a document that was created using cross-origin redirects (<a href="https://github.com/w3c/csswg-drafts/issues/11063">#11063</a>)
 * Clarify a few nesting details (<a href="https://github.com/w3c/csswg-drafts/issues/10780">#10780</a> and <a href="https://github.com/w3c/csswg-drafts/issues/10633">#10633</a>)
 * Allow `auto` as a keyword for 'view-transition-name' (<a href="https://github.com/w3c/csswg-drafts/issues/8320">#8320</a>)
 * Clarify timeout behavior for inbound view transition (<a href="https://github.com/w3c/csswg-drafts/issues/10800">#10800</a>)
@@ -3796,4 +3986,3 @@ Changes from <a href="https://www.w3.org/TR/2024/WD-css-view-transitions-2-20240
 * Initial spec for nested view transitions (<a href="https://github.com/w3c/csswg-drafts/issues/10334">#10334</a>)
 * `view-transition-class` is a tree-scoped name (<a href="https://github.com/w3c/csswg-drafts/issues/10529">#10529</a>)
 * Stop extending CSSRule with obsolete pattern (See <a href="https://github.com/w3c/csswg-drafts/issues/10606">#10606</a>)
-* Added {{Document/activeViewTransition}} attribute (<a href="https://github.com/w3c/csswg-drafts/issues/12407">#12407</a>)
