@@ -1,6 +1,6 @@
 
 function XYZ_to_ICtCp (XYZ) {
-    // convert an array of D65 XYZ to ICtCp
+    // convert an array of absolute D65 XYZ to ICtCp
 
     // The matrix below includes the 4% crosstalk components
     // and is from the procedure in the Dolby "What is ICtCp" paper"
@@ -10,7 +10,7 @@ function XYZ_to_ICtCp (XYZ) {
         [  0.0070797844607479,  0.0748396662186362,  0.8433265453898765 ],
     ];
 
-    let LMS = multiplyMatrices(M, XYZ.map(v => v * Yw));
+    let LMS = multiplyMatrices(M, XYZ);
     return LMStoICtCp(LMS);
 }
 
