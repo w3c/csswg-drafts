@@ -24,8 +24,8 @@ function pq_encode(RGB) {
     const c2 = 2413 / (2 ** 7);
     const c3 = 2392 / (2 ** 7);
 
-    // given PQ encoded component in range [0, 1]
-    // return media-white relative linear-light
+    // given linear-light components relative to media white
+    // return PQ-encoded components
     return RGB.map(function (val) {
         let x = Math.max(val * Yw / 10000, 0);     // absolute luminance of peak white is 10,000 cd/m².
         let num = (c1 + (c2 * (x ** n)));
@@ -48,6 +48,6 @@ function pq_decode(RGB) {
     // return media-white relative linear-light
     return RGB.map(function (val) {
         let x = ((Math.max(((val ** minv) - c1), 0) / (c2 - (c3 * (val ** minv)))) ** ninv);
-        return (x * 10000 / Yw);     // luminance relative to diffuse white, [0, 70 or so].
+        return (x * 10000 / Yw);     // luminance relative to diffuse white, [0, 10000 / Yw].
     });
 }
