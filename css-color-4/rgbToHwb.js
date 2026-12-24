@@ -36,12 +36,14 @@ function rgbToHue(red, green, blue) {
  * @return {number[]} Array of HWB values: Hue as degrees 0..360, Whiteness and Blackness in reference range [0,100]
  */
 function rgbToHwb(red, green, blue) {
-    let epsilon = 1 / 100000;  // account for multiply by 100
     var hue = rgbToHue(red, green, blue);
-    var white = Math.min(red, green, blue);
-    var black = 1 - Math.max(red, green, blue);
-    if (white + black >= 1 - epsilon) {
+    var white = Math.min(red, green, blue) * 100;
+    var black = (1 - Math.max(red, green, blue)) * 100;
+    if (white + black >= 99.999) {
         hue = NaN;
+        if (white + black < 100) {
+            black = 100 - white;
+        }
     }
-    return([hue, white*100, black*100]);
+    return [hue, white, black];
 }
