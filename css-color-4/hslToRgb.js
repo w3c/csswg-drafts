@@ -6,6 +6,10 @@
  */
 function hslToRgb(hue, sat, light) {
 
+    // Use zero for a missing hue, represented by NaN in rgbToHsl().
+    if (Number.isNaN(hue)) {
+        hue = 0;
+    }
     sat /= 100;
     light /= 100;
 
