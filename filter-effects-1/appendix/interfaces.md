@@ -259,19 +259,19 @@ interface SVGComponentTransferFunctionElement : SVGElement {
     : Attributes:
     ::
         : <dfn>type</dfn>
-        :: Corresponds to attribute <a element-attr>in</a> on the given <a element>feComponentTransfer</a> element. Takes one of the SVG_FECOMPONENTTRANSFER_TYPE_* constants defined on this interface.
+        :: Corresponds to attribute <a element-attr for=feComponentTransfer>type</a> on the given <a>transfer function element</a>. Takes one of the SVG_FECOMPONENTTRANSFER_TYPE_* constants defined on this interface.
         : <dfn>tableValues</dfn>
-        :: Corresponds to attribute <a element-attr for=feComponentTransfer>tableValues</a> on the given <a element>feComponentTransfer</a> element. Takes one of the SVG_FECOLORMATRIX_TYPE_* constants defined on this interface.
+        :: Corresponds to attribute <a element-attr for=feComponentTransfer>tableValues</a> on the given <a>transfer function element</a>.
         : <dfn>slope</dfn>
-        :: Corresponds to attribute <a element-attr for=feComponentTransfer>slope</a> on the given <a element>feComponentTransfer</a> element.
+        :: Corresponds to attribute <a element-attr for=feComponentTransfer>slope</a> on the given <a>transfer function element</a>.
         : <dfn>intercept</dfn>
-        :: Corresponds to attribute <a element-attr for=feComponentTransfer>intercept</a> on the given <a element>feComponentTransfer</a> element.
+        :: Corresponds to attribute <a element-attr for=feComponentTransfer>intercept</a> on the given <a>transfer function element</a>.
         : <dfn>amplitude</dfn>
-        :: Corresponds to attribute <a element-attr for=feComponentTransfer>amplitude</a> on the given <a element>feComponentTransfer</a> element.
+        :: Corresponds to attribute <a element-attr for=feComponentTransfer>amplitude</a> on the given <a>transfer function element</a>.
         : <dfn>exponent</dfn>
-        :: Corresponds to attribute <a element-attr for=feComponentTransfer>exponent</a> on the given <a element>feComponentTransfer</a> element.
+        :: Corresponds to attribute <a element-attr for=feComponentTransfer>exponent</a> on the given <a>transfer function element</a>.
         : <dfn>offset</dfn>
-        :: Corresponds to attribute <a element-attr for=feComponentTransfer>offset</a> on the given <a element>feComponentTransfer</a> element.
+        :: Corresponds to attribute <a element-attr for=feComponentTransfer>offset</a> on the given <a>transfer function element</a>.
 </div>
 
 ## Interface SVGFEFuncRElement ## {#InterfaceSVGFEFuncRElement}
@@ -991,7 +991,7 @@ SVGFETurbulenceElement includes SVGFilterPrimitiveStandardAttributes;
         : <dfn>seed</dfn>
         :: Corresponds to attribute <a element-attr for=feTurbulence>seed</a> on the given <a element>feTurbulence</a> element.
         : <dfn>stitchTiles</dfn>
-        :: Corresponds to attribute <a element-attr for=feTurbulence>stitchTiles</a> on the given <a element>feTurbulence</a> element. Takes one of the SVG_TURBULENCE_TYPE_* constants defined on this interface.
+        :: Corresponds to attribute <a element-attr for=feTurbulence>stitchTiles</a> on the given <a element>feTurbulence</a> element. Takes one of the SVG_STITCHTYPE_* constants defined on this interface.
         : <dfn>type</dfn>
-        :: Corresponds to attribute <a element-attr for=feTurbulence>type</a> on the given <a element>feTurbulence</a> element. Takes one of the SVG_STITCHTYPE_* constants defined on this interface.
+        :: Corresponds to attribute <a element-attr for=feTurbulence>type</a> on the given <a element>feTurbulence</a> element. Takes one of the SVG_TURBULENCE_TYPE_* constants defined on this interface.
 </div>
