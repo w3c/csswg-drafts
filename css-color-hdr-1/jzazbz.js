@@ -14,7 +14,7 @@ function XYZ_to_Jzazbz (XYZ) {
 
     // First make XYZ absolute, not relative to media white
     // Maximum luminance in PQ is 10,000 cd/m²
-    // BT.2048 says media white Y=203  cd/m²
+    // Report ITU-R BT.2408 gives a nominal HDR Reference White of 203 cd/m² for PQ
     let [Xa, Ya, Za] = XYZ.map(v => v * Yw);
 
     // then modify X and Y, to minimize blue curvature
