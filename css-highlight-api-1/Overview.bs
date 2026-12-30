@@ -55,6 +55,8 @@ spec:dom; type:dfn; for:Element; text:shadow root
 spec:dom; type:dfn; text:event
 spec:css2; type:dfn; text:viewport
 spec:cssom-view; type:dfn; text:transforms
+spec:dom; type:interface; text:OpaqueRange
+spec:html; type:dfn; text:opaque range element
 </pre>
 
 <style>
@@ -73,8 +75,7 @@ Introduction</h2>
 	<em>This section is non-normative</em>.
 
 	The Custom Highlight API extends the concept of [=highlight pseudo-elements=] (see [[css-pseudo-4#highlight-pseudos]])
-	by providing a way for web developers to style the text
-	of arbitrary Range objects,
+	by providing a way for web developers to style text identified by [=ranges=],
 	rather than being limited to the user agent defined
 	''::selection'',
 	''::inactive-selection'',
@@ -165,7 +166,7 @@ Creating Custom Highlights</h3>
 	to manipulate its [=set entries=].
 
 	Note: As the [=ranges=] in a [=custom highlight=] are {{AbstractRange}} objects,
-	authors can chose between using {{Range}} objects and {{StaticRange}} objects.
+	authors can choose between using {{Range}} objects, {{StaticRange}} objects, and {{OpaqueRange}} objects.
 	See [[#range-invalidation]] for more details about this choice and its implications.
 
 	Note: When creating {{Range}} objects for use in [=custom highlights=], it is
@@ -318,6 +319,11 @@ The Custom Highlight Pseudo-element: ''::highlight()''</h3>
 	is being [=contained=] or [=partially contained=]
 	in all the [=ranges=] of the [=registered=] [=custom highlight=]
 	selected by its argument.
+
+	For an {{OpaqueRange}} with a non-null [=opaque range element=],
+	the [=originating element=] is that control.
+	The highlight overlay covers the range's [=opaque range text fragments=] as text,
+	not the box of the control as a whole.
 
 <h3 id=processing-model>
 Processing Model</h3>
@@ -532,9 +538,8 @@ Repaints</h3>
 	and to repaint if appropriate.
 
 	The user agent must also repaint highlights as needed
-	in response to changes by the author
-	to the {{Highlight/priority}},
-	or to the [=boundary points=] of {{Range}}s
+	in response to changes to the {{Highlight/priority}},
+	or to the [=boundary points=] of [=live ranges=]
 	of a [=registered=] [=custom highlight=].
 
 	This repaint is asynchronous, and the APIs mentioned above must not block while waiting for the
@@ -543,18 +548,16 @@ Repaints</h3>
 <h3 id=range-invalidation>
 Range Updating and Invalidation</h3>
 
-	Authors can build [=custom highlights=] using either {{Range}}s or {{StaticRange}}s.
+	Authors can build [=custom highlights=] using {{Range}}s, {{StaticRange}}s, or {{OpaqueRange}}s.
 
-	The resulting [=custom highlight=] represents the same parts of the document,
-	and can be styled identically.
-	However, the behavior is different
-	in case the underlying document is modified.
+	The same styling rules apply, but the content the ranges can represent
+	and how they respond to changes differ.
 
 	{{Range}}s are [=live ranges=].
 	The user agent will adjust the [=boundary points=] of {{Range}}s
 	in response to DOM changes overlapping the range or at its boundary,
 	and [[#repaint|repaint]] accordingly.
-	[=Boundary points=] of [=live ranges=] can also be changed
+	[=Boundary points=] of {{Range}}s can also be changed
 	by the author.
 
 	On the other hand,
@@ -578,14 +581,27 @@ Range Updating and Invalidation</h3>
 		and recreating new ones.
 	</div>
 
-	When computing how to render a document,
-	if [=start node=] or [=end node=] of any [=range=]
-	in the [=highlight registry=] associated with that document's window
-	refer to a {{Node}} whose [=shadow-including root=] is not that document,
-	the user agent must ignore that [=range=].
-	If any {{StaticRange}} in the [=highlight registry=] associated with that document's window
-	is not <a spec=dom for="StaticRange">valid</a>,
-	the user agent must ignore that [=range=].
+	{{OpaqueRange}}s are also [=live ranges=].
+	The user agent will adjust their [=boundary points=]
+	in response to changes to the underlying nodes.
+	For ranges created by HTML text controls, [[HTML]] defines how changes to the control's value
+	update the exposed offsets.
+	The user agent must [[#repaint|repaint]] as needed.
+	The boundary points and exposed offsets cannot be changed directly by the author.
+
+	<p id=ignored-ranges>When computing how to render a document,
+	the user agent must ignore any [=range=]
+	in the [=highlight registry=] associated with that document's window if any of the following is true:
+
+	* it is a {{Range}} or {{StaticRange}},
+		and the [=shadow-including root=] of either its [=start node=] or its [=end node=]
+		is not that document.
+	* it is a {{StaticRange}}
+		that is not <a spec=dom for="StaticRange">valid</a>.
+	* it is an {{OpaqueRange}}
+		whose [=opaque range element=] is null,
+		or whose [=opaque range element=]'s [=shadow-including root=]
+		is not that document.
 
 <h2 id="interactions">
 Interacting with Custom Highlights</h2>
@@ -594,9 +610,9 @@ The {{highlightsFromPoint}}(<var>x</var>, <var>y</var>, <var>options</var>) meth
 involving user interaction with [=custom highlights=]. The method returns a [=sequence=] containing {{HighlightHitResult}} objects
 which encapsulate the [=custom highlights=] and their [=ranges=] that are hit at a given <var>x</var>, <var>y</var> coordinate.
 This sequence is ordered by descending order of [=priority=] of its {{HighlightHitResult}}'s [=custom highlights|highlights=].
-By default, [=custom highlights=] in a [=shadow tree=] are not returned, but the developer has the possibility to pass in
-an optional <var>options</var> [=dictionary=] with a <var>shadowRoots</var> property containing a [=sequence=] of {{ShadowRoot}}
-objects. [=custom highlights|Highlights=] contained within a [=shadow tree=] provided in this way will be returned.
+By default, ranges in a [=shadow tree=] are not returned.
+To include matches in a shadow tree, pass its {{ShadowRoot}} in
+<var>options</var>.{{HighlightsFromPointOptions/shadowRoots}}.
 
 	<div class=example id=highlights-from-point-ex>
 		The following example shows a way to use {{highlightsFromPoint}} to interact with mouse click [=event|events=].
@@ -657,6 +673,39 @@ objects. [=custom highlights|Highlights=] contained within a [=shadow tree=] pro
 			* <code>[ HighlightHitResult {highlight: <var>h1</var>, ranges: [<var ignore=''>r3</var>]} ]</code>, if the user clicks on character "d".
 	</div>
 
+	<div class=example id=highlights-from-point-opaque-ex>
+		The following example shows how {{highlightsFromPoint}} interacts with an {{OpaqueRange}}
+		inside a <{textarea}>, including when the <{textarea}> is placed in an author [=shadow tree=].
+
+		<xmp highlight=html>
+			<style>
+				:root::highlight(value-highlight) { background-color: yellow; }
+			</style>
+			<body>
+				<textarea id="ta">Hello</textarea>
+				<div id="host"></div>
+			<script>
+				let ta1 = document.getElementById("ta");
+				let r1 = ta1.createValueRange(0, 5);
+
+				let shadow = document.getElementById("host").attachShadow({ mode: "open" });
+				shadow.innerHTML = "<textarea>World</textarea>";
+				let ta2 = shadow.querySelector("textarea");
+				let r2 = ta2.createValueRange(0, 5);
+
+				let h = new Highlight(r1, r2);
+				CSS.highlights.set("value-highlight", h);
+			</script>
+		</xmp>
+
+		For coordinates inside the rendered text, <code>CSS.highlights.highlightsFromPoint(x, y)</code> returns:
+			* <code>[{ highlight: h, ranges: [r1] }]</code> for <code>ta1</code>, which is in the document tree.
+			* <code>[]</code> for <code>ta2</code>, which is in an author [=shadow tree=].
+
+		Passing <code>{ shadowRoots: [shadow] }</code> as the third argument
+		returns <code>[{ highlight: h, ranges: [r2] }]</code> for coordinates inside the text of <code>ta2</code>.
+	</div>
+
 The method {{highlightsFromPoint}} is defined as part of the {{HighlightRegistry}} interface as follows:
 
 <pre class=idl>
@@ -677,30 +726,45 @@ dictionary <dfn dictionary>HighlightsFromPointOptions</dfn> {
 The <dfn method for="HighlightRegistry">highlightsFromPoint(<var>x</var>, <var>y</var>, <var>options</var>)</dfn>
 method must return the result of running these steps:
 
-1. If any of the following are true, return the empty [=sequence=]:
+1. Let <var>document</var> be [=this=]'s [=relevant global object=]'s [=associated Document=].
+1. If <var>document</var> has no [=viewport=], return an empty [=sequence=].
+1. Let <var>viewport</var> be <var>document</var>'s [=viewport=].
+1. If any of the following are true, return an empty [=sequence=]:
 	* <var>x</var> is negative
 	* <var>y</var> is negative
-	* <var>x</var> is greater than the [=viewport=] width excluding the size of a rendered scroll bar (if any)
-	* <var>y</var> is greater than the [=viewport=] height excluding the size of a rendered scroll bar (if any)
-	* The topmost [=box=] in the [=viewport=] in paint order that would be a target for hit testing at coordinates <var>x</var>,<var>y</var> when applying
-		the [=transforms=] that apply to the descendants of the viewport, has an element associated to it that's in a [=shadow tree=] whose
-		[=shadow root=] is not [=list/contains|contained by=] <var>options</var>.<var>shadowRoots</var>.
-1. Otherwise, let <var>results</var> be an empty [=sequence=].
+	* <var>x</var> is greater than the width of <var>viewport</var> excluding the size of a rendered scroll bar (if any)
+	* <var>y</var> is greater than the height of <var>viewport</var> excluding the size of a rendered scroll bar (if any)
+1. Let <var>hitElement</var> be the element associated with
+	the topmost [=box=] in <var>viewport</var> in paint order that would be a target for hit testing at coordinates <var>x</var>,<var>y</var> when applying
+	the [=transforms=] that apply to the descendants of <var>viewport</var>, or null if there is no such element.
+
+	Note: The specifics of hit testing are out of scope of this specification
+	and therefore the exact details of {{highlightsFromPoint()}} are too.
+	Hit testing will hopefully be defined in a future revision of CSS or HTML.
+
+1. Let <var>results</var> be an empty [=sequence=].
 1. For each {{Highlight}} <var>highlight</var> in this {{HighlightRegistry}}:
 	1. Let <var>result</var> be a new {{HighlightHitResult}} with {{HighlightHitResult/highlight}} set to <var>highlight</var>.
 	1. For each {{AbstractRange}} <var>abstractRange</var> in <var>highlight</var>:
-		1. If <var>abstractRange</var> is an [=StaticRange/valid|invalid=] {{StaticRange}}, then [=iteration/continue=].
-		1. Let <var>range</var> be a new {{Range}} whose [=start node=] and [=end node=] are set to <var>abstractRange</var>'s
-			[=start node=] and [=end node=] respectively, and [=start offset=] and [=end offset=] are set to <var>abstractRange</var>'s 
-			[=start offset=] and [=end offset=] respectively.
-		1. If the coordinates <var>x</var>,<var>y</var> fall inside at least one of the {{DOMRect}}s returned by calling {{Range/getClientRects()}}
-			on <var>range</var>, then append <var>abstractRange</var> to <var>result</var>.{{HighlightHitResult/ranges}}.
-
-			Note: The specifics of hit testing are out of scope of this
-			specification and therefore the exact details of
-			{{highlightsFromPoint()}} are too. Hit testing will
-			hopefully be defined in a future revision of CSS or HTML.
-	
+		1. If <var>abstractRange</var> is an [=StaticRange/valid|invalid=] {{StaticRange}}, [=iteration/continue=].
+		1. Let <var>target</var> be <var>hitElement</var>.
+		1. If <var>abstractRange</var> is an {{OpaqueRange}}:
+			1. If <var>hitElement</var> is null or <var>abstractRange</var> is
+				<a href="#ignored-ranges">ignored when rendering</a> <var>document</var>, [=iteration/continue=].
+			1. Let <var>control</var> be its [=opaque range element=].
+			1. If <var>abstractRange</var> is [=range/collapsed=], or <var>hitElement</var> is neither
+				<var>control</var> nor part of its user-agent implementation, [=iteration/continue=].
+			1. Set <var>target</var> to <var>control</var>.
+		1. If <var>target</var> is non-null and its [=tree/root=] is a {{ShadowRoot}}
+			and <var>options</var>.{{HighlightsFromPointOptions/shadowRoots}} does not [=list/contain=]
+			that root, [=iteration/continue=].
+		1. Let <var>rects</var> be:
+			* if <var>abstractRange</var> is an {{OpaqueRange}},
+				the result of calling {{OpaqueRange/getClientRects()}} on <var>abstractRange</var>;
+			* otherwise, the result of calling {{Range/getClientRects()}}
+				on a new {{Range}} with the same [=boundary points=] as <var>abstractRange</var>.
+		1. If the coordinates <var>x</var>, <var>y</var> fall inside at least one of the {{DOMRect}}s in <var>rects</var>,
+			then append <var>abstractRange</var> to <var>result</var>.{{HighlightHitResult/ranges}}.
 	1. If <var>result</var>.{{HighlightHitResult/ranges}} is not empty, append <var>result</var> to <var>results</var>.
 1. Sort <var>results</var> by descending order of [=priority=] of its {{HighlightHitResult}}s' {{HighlightHitResult/highlight}} attributes.
 1. Return <var>results</var>.
@@ -755,6 +819,9 @@ Changes since the <a href="https://www.w3.org/TR/2020/WD-css-highlight-api-1-202
 	In addition to various editorial improvements and minor tweaks,
 	the main changes are:
 
+	* Integrate {{OpaqueRange}} into {{Highlight}} and {{highlightsFromPoint()}},
+		enabling custom highlighting of text control values.
+		(See <a href="https://github.com/w3c/csswg-drafts/pull/13929">PR 13929</a>)
 	* Added a {{HighlightRegistry/highlightsFromPoint}} method to
 	    {{HighlightRegistry}}.
 		(See <a href="https://github.com/w3c/csswg-drafts/pull/7513">Issue 7513</a>)
