@@ -7,7 +7,7 @@ function XYZ_to_hlg_2100(XYZ) {
 }
 
 function hlg_2100_to_XYZ(RGB) {
-    // convert an array of PQ-encoded BT.2100 RGB values
+    // convert an array of HLG-encoded BT.2100 RGB values
     // to D65 XYZ
 
     let linRGB = hlg_decode(RGB);
@@ -22,7 +22,7 @@ function hlg_encode(RGB) {
     const scale = 3.7743;    // Place 18% grey at HLG 0.38, so media white at 0.75
 
     return RGB.map(function (val) {
-        // first scale to put linear-light media white at 1/3
+        // first scale to put linear-light media white at 1 / scale
         val /= scale;
         // now the HLG OETF
         // ITU-R BT.2390-10 p.23
@@ -45,7 +45,7 @@ function hlg_decode(RGB) {
         // first the HLG EOTF
         // ITU-R BT.2390-10 p.30 section
         // 6.3 The hybrid log-gamma electro-optical transfer function (EOTF)
-        // Then scale by 3 so media white is 1.0
+        // Then multiply by scale to restore media white to 1.0
         if (val <= 0.5) {
             return (val ** 2) / 3 * scale;
         }
