@@ -5,8 +5,6 @@
  */
 // A is m x n. B is n x p. product is m x p.
 function multiplyMatrices(A, B) {
-	let m = A.length;
-
 	if (!Array.isArray(A[0])) {
 		// A is vector, convert to [[a, b, c, ...]]
 		A = [A];
@@ -27,8 +25,8 @@ function multiplyMatrices(A, B) {
 		return row.reduce((a, c, i) => a + c * (col[i] || 0), 0);
 	}));
 
-	if (m === 1) {
-		product = product[0]; // Avoid [[a, b, c, ...]]
+	if (A.length === 1) {
+		return product[0]; // Avoid [[a, b, c, ...]]
 	}
 
 	if (p === 1) {
