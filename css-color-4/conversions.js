@@ -373,6 +373,7 @@ function Lab_to_LCH(Lab) {
 	}
 	if (chroma <= epsilon) {
 		hue = NaN;
+		chroma = 0;
 	}
 	return [
 		Lab[0], // L is still L
@@ -383,10 +384,11 @@ function Lab_to_LCH(Lab) {
 
 function LCH_to_Lab(LCH) {
 	// Convert from polar form
+	var hue = Number.isNaN(LCH[2]) ? 0 : LCH[2];
 	return [
 		LCH[0], // L is still L
-		LCH[1] * Math.cos(LCH[2] * Math.PI / 180), // a
-		LCH[1] * Math.sin(LCH[2] * Math.PI / 180) // b
+		LCH[1] * Math.cos(hue * Math.PI / 180), // a
+		LCH[1] * Math.sin(hue * Math.PI / 180) // b
 	];
 }
 
@@ -445,6 +447,7 @@ function OKLab_to_OKLCH(OKLab) {
 	}
 	if (chroma <= epsilon) {
 		hue = NaN;
+		chroma = 0;
 	}
 	return [
 		OKLab[0], // L is still L
@@ -454,10 +457,11 @@ function OKLab_to_OKLCH(OKLab) {
 }
 
 function OKLCH_to_OKLab(OKLCH) {
+	var hue = Number.isNaN(OKLCH[2]) ? 0 : OKLCH[2];
 	return [
 		OKLCH[0], // L is still L
-		OKLCH[1] * Math.cos(OKLCH[2] * Math.PI / 180), // a
-		OKLCH[1] * Math.sin(OKLCH[2] * Math.PI / 180)  // b
+		OKLCH[1] * Math.cos(hue * Math.PI / 180), // a
+		OKLCH[1] * Math.sin(hue * Math.PI / 180)  // b
 	];
 }
 
